@@ -1,2 +1,84 @@
 # ComfyUI-Tela-Bridge
-MiniMax H3 in ComfyUI · resident Tela inference, per-scene audio and video references, native latent continuation, upscaling and refinement. Includes the Windows patch set, agent skill and reproducible research notes.
+
+[English](README.en.md) · [Windows 安装](docs/WINDOWS.md) · [统一工作流](workflows/Tela-H3.json) · [节点手册](web/Tela-H3.html) · [Agent 使用指南](skills/tela-h3/SKILL.md) · [实验报告](docs/EXPERIMENTS.zh-CN.md) · [长篇研究记录](docs/RESEARCH.zh-CN.md)
+
+在 ComfyUI 的一张画布上编排 MiniMax H3 长镜头。每段有自己的提示词、时长、重叠和参考素材。生成由常驻的 [Tela](https://github.com/sfumato-ai/tela) 执行。需要更高分辨率时，先在 ComfyUI 放大原生视频潜变量，再交给同一服务精修，最后解码一次并配上首采音频。
+
+**首次安装请先看 [Windows 指南](docs/WINDOWS.md)。** 本项目包含针对 Tela v0.5.1 的源码补丁。原版服务缺少下面用到的接口。公开包提供可核对的源码、构建脚本与测试，不含预编译程序、模型、参考影片或人物素材。实测环境为 Windows x64 和 RTX 5090 D 32 GB。
+
+```mermaid
+flowchart LR
+    A["01 模型 → 02 LoRA"] --> D["04 Tela 生成"]
+    B["03 分段时间轴"] --> D
+    D -->|视频 LATENT| E["05 放大"]
+    D -->|逐段上下文| F["06 Tela 精修"]
+    E --> F
+    F --> G["07、08 视频 VAE"]
+    G --> H["09、10 合成和保存"]
+    D -->|原始 AUDIO| H
+```
+
+## 先跑通 8 秒
+
+1. 按[构建与配置说明](docs/WINDOWS.md)准备独立的 Tela 源码目录，校验并应用补丁，编译服务，配置权重。在 ComfyUI 另装 [LBH 原版 H3 放大器](https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler)，将 Bridge 接入 `custom_nodes`。
+2. 从本仓库目录执行下面的命令。使用安装了 ComfyUI 依赖的 Python。服务已有实例时跳过启动步骤。
+
+```powershell
+.\Start-Tela.ps1
+Invoke-RestMethod http://127.0.0.1:8765/h3/status
+python tools/prepare_example.py quick --out quick.json
+```
+
+3. 检查 `ready=true`、`abi_version=4`、`latent_protocol=1`、`av_prefix=1`，重启或刷新已加载插件的 ComfyUI。拖入 `quick.json`，核对 01、02、05、07 的模型，再点运行。这个例子无需参考素材，首采 832×480，放大 1.25 倍。两个 107 帧片段共享 22 帧，合计 192 帧，24 fps 下正好 8 秒。
+
+[出厂图](workflows/Tela-H3.json)保留咖啡馆示范和画布布线，请替换或准备两个示范图片槽和储存的首尾帧。日常只需维护这一张图。可用同一工具把 `quick` 换成 `four`，得到保留四段实用设置的[脱敏示例](examples/four-scene.timeline.json)，4 × 209 − 3 × 73 = 617 帧。`glass32` 和 `hospital76` 用于复查实验排期，需要自备与时间轴匹配的素材，跳过放大和精修。加 `--api` 可生成 [ComfyUI API 格式](tools/Tela-H3.api.json)。工具只写新文件，不会排队。
+
+## 节点怎么协作
+
+| 画布 | 用途和建议起点 |
+|---|---|
+| 01 模型选择 | 设定 Tela 地址、模型、单次请求超时。`remote_model` 非空时优先。模型信息输出连接 03，切换时同步约束素材类型 |
+| 02 LoRA 堆叠 | 每个节点四槽，按顺序串到 16 项。先用匹配模型的 Turbo，权重 1。切换 Ref2VA / FL2VA 要同时核对 LoRA 和步数 |
+| 03 时间轴 | 每段选取并勾选图片、视频、音频或首尾帧。可增删、复制、调序、预览净增时长。设置面板可编辑增强指令，选本地 TextGenerateV2 或外部 Chat Completions。外部服务会收到提示词 |
+| 04 生成 | 选择分辨率档位、种子、步数、CFG、采样器和声音模式。返回标准 LATENT、AUDIO、精修上下文、音频潜变量及可用时的正向条件。Ref2VA Turbo 示例用 LCM 8 步、CFG 1 |
+| 05 潜空间放大 | 一个开关调用原版 2D 或 3D 节点，原插件无需修改。按模型选择对应分支。长片从 1.25 倍起，检查实际对齐尺寸 |
+| 06 精修 | 同时连接 05 的视频与 04 的上下文。可独立指定采样、去噪、Sigma 和 LoRA。先试 Euler 3 步、CFG 1、去噪 0.25。独立接续按段复用条件 |
+| 07–10 输出 | VAELoader 选择 H3 视频 VAE，VAEDecode 解码最终潜变量。CreateVideo 接 04 的声音和解码图像，保持 24 fps。SaveVideo 决定格式和保存位置 |
+
+另有 `TelaBridgeCheck` 查询运行状态，`TelaBridgeFree` 在空闲时释放资源，`TelaBridgePromptOutput` 接收本地增强文本。默认画布共 13 个节点，含 3 个预览。参数、连线、缓存和失败处理详见[离线手册](web/Tela-H3.html)与[实现记录第 3 节](docs/RESEARCH.zh-CN.md)。下载仓库后用浏览器打开 HTML 可搜索。
+
+## 如何写分段和选参考
+
+- **公共词**只写始终成立的条件，例如“阴天的窗边，人物穿灰色针织衫，镜头保持在桌子南侧”。**分段词**写本段看得见的动作、姿态和声音。例如第一段“她抬起空杯，到唇边停住”，第二段“空杯已在唇边。她向杯底看了一眼，放回杯垫”。模型不会从全文自动分配句子。重叠区交代已有状态，新动作放在净增区。
+- **原生 Ref2VA 分窗**由 Tela 调度，视频引导限首窗，与全局独立音频互斥。**逐段 Ref2VA 接续**用 `independent / pin / local / generate`，每段可同时用最多 9 张图片、1 路视频、1 路音频，关闭全局音频。参考音视频为 2–15 秒，视频还要适配本段。**FL2VA** 支持逐段首图、尾图、双图或留空，禁用多参。Ref2VA 关键帧路径仍属实验功能。
+- 当前 Bridge 在 24 fps 下提供 `17n+5` 的 107–345 帧档位，重叠从 22 帧起、步进 17，须小于相邻两段。总帧数等于各段帧数之和减去各交界重叠。上限为 2,878 帧和 168 个窗。带外部前缀的一段须能放进一个物理窗，显存可能先到上限。
+
+## 具体改了 Tela 什么
+
+基于 [v0.5.1 / 63118a0](https://github.com/sfumato-ai/tela/tree/63118a0963d7bd734fa6f07fce010bf032485e5b)，合并 14 次开发提交、19 个文件的改动。可对照[补丁](tela/bridge-v0.5.1.patch)、[变更清单](tela/changes.txt)和[校验值](tela/manifest.json)。
+
+1. 在原有串行服务和任务队列增加 `/h3/status`、`/h3/generate`、`/h3/refine`、`/h3/request`、`/h3/free`，支持 multipart 张量上传、任务查询、取消和清理。公开 C ABI 保持原样。服务可复用引擎，切换模型或显存压力仍可能引起重载或卸载。
+2. H3 管线接收和返回原生潜变量及条件，支持完整打包请求回放。按通道拷贝上一窗的音视频尾部，把共享位置设为固定区，并用原生噪声缩放重建采样输入。精修冻结音频，按高分辨率重建视频前缀。阶段间没有 MP4 或视频 VAE 往返，参考素材仍需正常读取和编码。
+3. 分窗增加显式位置、分段正文和参考图组，Qwen 与 DiT 使用一致的选图，记录关键帧落点。调整分窗缓冲区、校验 LoRA 和声音输入，并修正 MSVC 下的 CuTe 模板兼容性。保留原有量化、注意力和 CUDA 计算实现。
+
+## Agent 与主副机
+
+将 [skills/tela-h3](skills/tela-h3) 整个目录安装到 Agent 的技能目录。包含[剧本交接规范](skills/tela-h3/references/drama-handoff.md)、[逐节点操作](skills/tela-h3/references/nodes.md)、分镜时间表和脚本。`TELA_COMFY_URL` 指向副机的 ComfyUI，Tela 可以仅监听副机本地 8765。直连时间轴 API **没有身份认证**，限制在可信网络，避免公网端口映射。
+
+```powershell
+python skills/tela-h3/scripts/timeline.py editors
+python skills/tela-h3/scripts/timeline.py read --live
+python skills/tela-h3/scripts/timeline.py plan --live --patch skills/tela-h3/references/multi.json
+```
+
+用 `files` 查素材，`plan` 看时间，`check` 校验实际文件。`apply` 需要当前版本号及在线编辑器，写回后重读。它只编辑时间轴，保存画布和提交推理是独立操作。
+
+## 实验与验证
+
+[两次实测](docs/EXPERIMENTS.zh-CN.md)的 9 处音视频前缀全部通过精确比较。32 秒实验中目标面孔没有稳定保持。76 秒实验中后段近景较好，但红色数字提前 111 帧，即 4.625 秒。2,280 帧字幕保护区逐像素一致来自另做的局部合成。Bridge 本身没有换脸或字幕保护器。两次影片测试直接解码首采。[独立的两阶段对照](research/control)覆盖了放大、精修、权重复用和中间解码计数。
+
+运行 `python -B -m unittest discover -s tests -v`。发布环境带可选 Mie 对照时 87 项通过，缺少该对照时 86 项通过、1 项跳过。原生定向测试 2 项通过、2 项因缺少外部数据跳过。新机器完整编译和极限长度压力测试仍待验证。[长期研究记录](docs/RESEARCH.zh-CN.md)给出了音频取整、逐段参考、失败样本和后续复现实验。
+
+## 许可
+
+独立编写的 Bridge 节点、工作流、工具、Agent 指令与原创文档采用 [MIT](LICENSE)，允许修改、再分发和商用，保留版权与许可声明。Tela 补丁和修改后的 Tela 仍受 [Sfumato 原许可](tela/LICENSE) 约束，其商业许可条件另计。请同时阅读[第三方声明与致谢](THIRD_PARTY_NOTICES.md)。模型和素材须另行取得相应权利。

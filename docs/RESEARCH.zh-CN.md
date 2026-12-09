@@ -1,6 +1,7 @@
 # 从常驻推理到逐段多参接续：MiniMax H3 在 ComfyUI 中的实现和两次长镜头实验
 
-**工程研究记录 · 2026-12-09**  
+**工程研究记录 · 2026-12-09**
+
 运行基线为 Windows x64、RTX 5090 D 32 GB、32 GB 系统内存。记录针对本仓库发布快照。文中使用的 D2-C 是本项目给“每段独立构造条件、用上一段原生音视频潜变量锁定前缀”这条路径取的名称。
 
 [两次实验报告](EXPERIMENTS.zh-CN.md) · [源码改动清单](../tela/changes.txt) · [完整补丁](../tela/bridge-v0.5.1.patch) · [节点参数手册](../web/Tela-H3.html) · [可用示例](../tools/prepare_example.py) · [英文入口](../README.en.md)
