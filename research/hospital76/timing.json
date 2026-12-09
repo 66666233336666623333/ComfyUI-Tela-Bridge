@@ -1,0 +1,79 @@
+{
+  "frames": 1824,
+  "output": 1824,
+  "windows": {
+    "window_frames": 0,
+    "window_overlap": 0,
+    "window_blend": "pin",
+    "window_rope": "local"
+  },
+  "window_count": 7,
+  "ranges": [
+    {
+      "start": 0,
+      "end": 260,
+      "overlap": 0,
+      "new": 260,
+      "native_overlaps": []
+    },
+    {
+      "start": 238,
+      "end": 583,
+      "overlap": 22,
+      "new": 323,
+      "native_overlaps": [
+        22
+      ]
+    },
+    {
+      "start": 561,
+      "end": 855,
+      "overlap": 22,
+      "new": 272,
+      "native_overlaps": [
+        22
+      ]
+    },
+    {
+      "start": 816,
+      "end": 1110,
+      "overlap": 39,
+      "new": 255,
+      "native_overlaps": [
+        39
+      ]
+    },
+    {
+      "start": 1071,
+      "end": 1314,
+      "overlap": 39,
+      "new": 204,
+      "native_overlaps": [
+        39
+      ]
+    },
+    {
+      "start": 1275,
+      "end": 1569,
+      "overlap": 39,
+      "new": 255,
+      "native_overlaps": [
+        39
+      ]
+    },
+    {
+      "start": 1530,
+      "end": 1824,
+      "overlap": 39,
+      "new": 255,
+      "native_overlaps": [
+        39
+      ]
+    }
+  ],
+  "max_count": null,
+  "mixed": true,
+  "report": "7 段独立音视频接续 · 1824 帧 · 76.000 秒 · 24 fps · 重叠只保留一次",
+  "adjusted": false,
+  "independent": true
+}

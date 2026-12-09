@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "control_mode": "references",
+  "continuation": "independent",
+  "media_mode": "files",
+  "count": 7,
+  "segment_frames": 107,
+  "overlap_frames": 22,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "common_prompt": "Edit <Video 1> as a single continuous hospital tracking shot. Match the exact framing, motion, light, duration, set, bodies, clothing and actions. Preserve every other person's original face. Keep all original Chinese and English subtitles, signs, lettering, colors, numbers and their timing exactly as filmed. Retain the original short black hair and dark uniform of the lead. Keep the source camera angle and all foreground occlusions. Ambient room tone only.",
+  "scenes": [
+    {
+      "frames": 260,
+      "overlap_frames": 22,
+      "prompt": "Follow the back of the central dark-coated man through the chaotic hospital approach. Keep his back to the camera, let the crowd pass, and preserve the lower-left location title until it fades. End as he reaches the entrance.",
+      "images": [],
+      "video": "Replay/hospital76/window-01.mp4"
+    },
+    {
+      "frames": 345,
+      "overlap_frames": 22,
+      "prompt": "Only on the visible face of the lead man in the dark padded uniform, transfer Donald Trump's facial identity from <Picture 1>. Use only the facial features from the portrait, retaining the source expression, head pose, original hair, neck, outfit and lighting. Continue following the man through the sliding doors and past the moving stretcher. He stays back to camera while walking, then the camera moves to his left-facing profile. He looks toward the emergency ward. The camera turns to the patients as the lead leaves the frame. Keep the seated and passing people unchanged.",
+      "images": [
+        "Replay/hospital76/portrait.jpg"
+      ],
+      "video": "Replay/hospital76/window-02.mp4"
+    },
+    {
+      "frames": 294,
+      "overlap_frames": 22,
+      "prompt": "Only on the visible face of the lead man in the dark padded uniform, transfer Donald Trump's facial identity from <Picture 1>. Use only the facial features from the portrait, retaining the source expression, head pose, original hair, neck, outfit and lighting. Start with the seated patients. The lead returns from screen right, facing left. Follow that same man in medium close-up. Light moves across his face as he turns from profile toward the camera, then toward the right and away. Keep this one natural head turn uninterrupted. His face disappears from view as he turns his back.",
+      "images": [
+        "Replay/hospital76/portrait.jpg"
+      ],
+      "video": "Replay/hospital76/window-03.mp4"
+    },
+    {
+      "frames": 294,
+      "overlap_frames": 39,
+      "prompt": "Continue behind the same dark-coated man. Maintain the rear view down the busy hospital aisle. He walks past staff and waiting patients. Preserve the original faces of the crowd, their clothing and the exact overhead signs and bilingual captions.",
+      "images": [],
+      "video": "Replay/hospital76/window-04.mp4"
+    },
+    {
+      "frames": 243,
+      "overlap_frames": 39,
+      "prompt": "Stay behind the man as he approaches a group of patients seated at the right side of the ward. Preserve the original back of his head, the monitor lettering and the seated people. Passersby briefly cross the lens.",
+      "images": [],
+      "video": "Replay/hospital76/window-05.mp4"
+    },
+    {
+      "frames": 294,
+      "overlap_frames": 39,
+      "prompt": "Only on the visible face of the lead man in the dark padded uniform, transfer Donald Trump's facial identity from <Picture 1>. Use only the facial features from the portrait, retaining the source expression, head pose, original hair, neck, outfit and lighting. Continue directly from the rear view. The same standing man in the dark uniform turns slightly to screen left, looks down at the seated group and reaches out with one hand. Show his face only in profile and only when unobstructed. Everyone seated keeps their own face. Preserve the foreground occlusion at the end.",
+      "images": [
+        "Replay/hospital76/portrait.jpg"
+      ],
+      "video": "Replay/hospital76/window-06.mp4"
+    },
+    {
+      "frames": 294,
+      "overlap_frames": 39,
+      "prompt": "Only on the visible face of the lead man in the dark padded uniform, transfer Donald Trump's facial identity from <Picture 1>. Use only the facial features from the portrait, retaining the source expression, head pose, original hair, neck, outfit and lighting. Match the standing man's left-facing profile and lowered gaze as he talks to the seated group. Foreground passersby repeatedly hide him. Keep faces on all other people unchanged. Keep the original large red number 7 with its Chinese and English title, the subtitles below, and the final fade to black.",
+      "images": [
+        "Replay/hospital76/portrait.jpg"
+      ],
+      "video": "Replay/hospital76/window-07.mp4"
+    }
+  ]
+}

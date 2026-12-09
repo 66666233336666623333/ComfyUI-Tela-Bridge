@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "control_mode": "references",
+  "continuation": "independent",
+  "media_mode": "files",
+  "count": 4,
+  "segment_frames": 107,
+  "overlap_frames": 22,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "common_prompt": "A faithful live-action video edit of <Video 1>. Keep the exact camera path, timing, lens, lighting, green-black laboratory, original wardrobe, and realistic reflections of the input footage throughout one uninterrupted shot. Replace only the visible scientist's facial identity with Jensen Huang from <Picture 1>, wearing the scientist's thin metal glasses. Preserve the actor's head movement and expression. The portrait supplies facial features only. Quiet cinematic glass ambience.",
+  "scenes": [
+    {
+      "frames": 107,
+      "prompt": "Match <Video 1> precisely. The middle-aged Chinese scientist with the facial identity from <Picture 1> is seen in a dim close-up, peering intently over his low metal glasses. He turns slowly toward the camera as it pushes closer. Preserve his serious mouth, white coat and teal collar. At the very end the glass in front of him fractures into a moving sheet of shards.",
+      "images": [
+        "Replay/glass32/portrait.jpg"
+      ],
+      "video": "Replay/glass32/window-01.mp4"
+    },
+    {
+      "frames": 294,
+      "prompt": "The camera keeps travelling exactly as in <Video 1>. The glass already in front of the face violently fractures, separating into countless rotating mirror shards. The camera passes between them, following their flight across the dark green room in extreme slow motion. The person disappears fully behind the shards. From then until the camera clears the glass there is only debris in dark empty space. Match the original motion, glass reflections, focus transitions and direction.",
+      "images": [
+        "Replay/glass32/portrait.jpg"
+      ],
+      "video": "Replay/glass32/window-02.mp4"
+    },
+    {
+      "frames": 243,
+      "prompt": "Continue exactly along <Video 1>, travelling past individual glints and suspended chips of glass in the green-black laboratory. The scientist from <Picture 1> enters from screen left behind the flying shards. He wears the same white lab coat with a teal collar and small silver glasses, his head bent, looking down. His head turns and lifts slightly as the moving camera arcs toward the front. Preserve his posture, precise blocking, and occlusions from the original video.",
+      "images": [
+        "Replay/glass32/portrait.jpg"
+      ],
+      "video": "Replay/glass32/window-03.mp4"
+    },
+    {
+      "frames": 192,
+      "prompt": "Match the scientist and camera in <Video 1> frame by frame, keeping Jensen Huang's facial features from <Picture 1>. The glasses sit low as he fixes his gaze ahead. The camera subtly pushes toward his face. Slowly he lifts his chin and looks up into the cool overhead light, turning into a low-angle three-quarter view. Retain the original falling shards, white coat, teal collar, laboratory and serious expression.",
+      "images": [
+        "Replay/glass32/portrait.jpg"
+      ],
+      "video": "Replay/glass32/window-04.mp4"
+    }
+  ]
+}

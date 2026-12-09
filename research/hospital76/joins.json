@@ -1,0 +1,108 @@
+{
+  "method": "Mean absolute luma difference between consecutive frames, excluding caption and black bars, compared against 12 preceding and 12 succeeding frame differences. Measures changes in motion and appearance, not identity.",
+  "frames": 1824,
+  "checks": [
+    {
+      "first_new_frame": 260,
+      "source_time_s": 74.8333,
+      "clip_time_s": 10.8333,
+      "reference": {
+        "delta": 5.108,
+        "median_nearby": 3.917,
+        "ratio": 1.3,
+        "max_in_7": 6.269
+      },
+      "tela": {
+        "delta": 4.802,
+        "median_nearby": 4.001,
+        "ratio": 1.2,
+        "max_in_7": 4.802
+      }
+    },
+    {
+      "first_new_frame": 583,
+      "source_time_s": 88.2917,
+      "clip_time_s": 24.2917,
+      "reference": {
+        "delta": 0.44,
+        "median_nearby": 6.986,
+        "ratio": 0.06,
+        "max_in_7": 10.252
+      },
+      "tela": {
+        "delta": 3.564,
+        "median_nearby": 3.517,
+        "ratio": 1.01,
+        "max_in_7": 3.564
+      }
+    },
+    {
+      "first_new_frame": 855,
+      "source_time_s": 99.625,
+      "clip_time_s": 35.625,
+      "reference": {
+        "delta": 9.484,
+        "median_nearby": 5.621,
+        "ratio": 1.69,
+        "max_in_7": 11.501
+      },
+      "tela": {
+        "delta": 4.326,
+        "median_nearby": 5.134,
+        "ratio": 0.84,
+        "max_in_7": 6.467
+      }
+    },
+    {
+      "first_new_frame": 1110,
+      "source_time_s": 110.25,
+      "clip_time_s": 46.25,
+      "reference": {
+        "delta": 8.447,
+        "median_nearby": 9.274,
+        "ratio": 0.91,
+        "max_in_7": 10.293
+      },
+      "tela": {
+        "delta": 8.094,
+        "median_nearby": 5.542,
+        "ratio": 1.46,
+        "max_in_7": 8.291
+      }
+    },
+    {
+      "first_new_frame": 1314,
+      "source_time_s": 118.75,
+      "clip_time_s": 54.75,
+      "reference": {
+        "delta": 11.104,
+        "median_nearby": 6.876,
+        "ratio": 1.61,
+        "max_in_7": 11.104
+      },
+      "tela": {
+        "delta": 5.628,
+        "median_nearby": 5.513,
+        "ratio": 1.02,
+        "max_in_7": 5.71
+      }
+    },
+    {
+      "first_new_frame": 1569,
+      "source_time_s": 129.375,
+      "clip_time_s": 65.375,
+      "reference": {
+        "delta": 0.558,
+        "median_nearby": 6.921,
+        "ratio": 0.08,
+        "max_in_7": 14.697
+      },
+      "tela": {
+        "delta": 0.672,
+        "median_nearby": 0.479,
+        "ratio": 1.4,
+        "max_in_7": 0.672
+      }
+    }
+  ]
+}

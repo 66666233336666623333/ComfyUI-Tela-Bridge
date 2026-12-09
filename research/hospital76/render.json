@@ -1,0 +1,69 @@
+{
+  "native_output": {
+    "kind": "video",
+    "width": 960,
+    "height": 416,
+    "duration": 76.0,
+    "fps": 24.0,
+    "frame_count": 1824
+  },
+  "generate": {
+    "server": [
+      "3",
+      0
+    ],
+    "resolution": "Tela 0.38 MP · 960×416 · ≈21:9（30:13）",
+    "seed": 8425,
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler": "lcm",
+    "audio_mode": "generate",
+    "story": [
+      "19",
+      0
+    ]
+  },
+  "model": "minimax-h3-ref2va-nvfp4.safetensors",
+  "lora": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+  "decode_source": [
+    "4",
+    0
+  ],
+  "inputs": [
+    {
+      "images": 0,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 1,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 1,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 0,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 0,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 1,
+      "video": true,
+      "audio": false
+    },
+    {
+      "images": 1,
+      "video": true,
+      "audio": false
+    }
+  ]
+}

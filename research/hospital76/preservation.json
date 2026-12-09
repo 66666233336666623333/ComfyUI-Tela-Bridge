@@ -1,0 +1,15 @@
+{
+  "frames": 2280,
+  "altered": 682,
+  "unchanged": 1598,
+  "subtitle_frames_exact": 2280,
+  "location_frames_exact": 210,
+  "end_title_frames_exact": 180,
+  "changed_samples_outside_face": 0,
+  "mask_leaks": 0,
+  "full_frame_mismatches": 0,
+  "master_audio_sha256": "SHA256=99e05d7bc1fef6ba276b35e63b30c37ed21d61c4882ae65ee630690fcd0de08e",
+  "audio_format": "decoded signed 24-bit PCM, stereo 44100 Hz",
+  "original_audio_sha256": "SHA256=99e05d7bc1fef6ba276b35e63b30c37ed21d61c4882ae65ee630690fcd0de08e",
+  "audio_exact": true
+}

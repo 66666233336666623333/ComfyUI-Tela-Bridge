@@ -1,0 +1,10 @@
+{
+  "video_max": 0.0,
+  "audio_max": 0.0,
+  "refine_prefix_max": 0.0,
+  "refine_new_max": 1.018608570098877,
+  "control_video": 0.0,
+  "control_audio": 0.0,
+  "new_video": 3.727736711502075,
+  "new_audio": 3.2873849868774414
+}

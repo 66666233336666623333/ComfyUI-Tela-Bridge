@@ -1,0 +1,8 @@
+[INFO] Tela D2-C Generate 1/4, frames=107, references=2, cache=True
+[INFO] Tela D2-C Generate 2/4, frames=294, references=2, cache=True
+[INFO] Tela D2-C verified exact prefix video=7 audio=36
+[INFO] Tela D2-C Generate 3/4, frames=243, references=2, cache=False
+[INFO] Tela D2-C verified exact prefix video=7 audio=37
+[INFO] Tela D2-C Generate 4/4, frames=192, references=2, cache=False
+[INFO] Tela D2-C verified exact prefix video=7 audio=37
+[INFO] Prompt executed in 342.93 seconds

@@ -1,0 +1,52 @@
+{
+  "frames": 770,
+  "output": 770,
+  "windows": {
+    "window_frames": 0,
+    "window_overlap": 0,
+    "window_blend": "pin",
+    "window_rope": "local"
+  },
+  "window_count": 4,
+  "ranges": [
+    {
+      "start": 0,
+      "end": 107,
+      "overlap": 0,
+      "new": 107,
+      "native_overlaps": []
+    },
+    {
+      "start": 85,
+      "end": 379,
+      "overlap": 22,
+      "new": 272,
+      "native_overlaps": [
+        22
+      ]
+    },
+    {
+      "start": 357,
+      "end": 600,
+      "overlap": 22,
+      "new": 221,
+      "native_overlaps": [
+        22
+      ]
+    },
+    {
+      "start": 578,
+      "end": 770,
+      "overlap": 22,
+      "new": 170,
+      "native_overlaps": [
+        22
+      ]
+    }
+  ],
+  "max_count": null,
+  "mixed": true,
+  "report": "4 段独立音视频接续 · 770 帧 · 32.083 秒 · 24 fps · 重叠只保留一次",
+  "adjusted": false,
+  "independent": true
+}
