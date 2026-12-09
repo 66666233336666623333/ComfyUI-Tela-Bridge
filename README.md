@@ -14,7 +14,21 @@
 | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
 | 人物被玻璃碎片遮挡后，目标面孔能否延续？ | 人物转身时看脸与字幕，结尾看红色数字出现的先后。 |
 
-左上为参考片段，右上为 Tela H3 首采，左下为独立局部合成。右下显示当前窗、重叠帧数和中英解说。两条 AI 合成实验都从各自片段第 0 帧起算。[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [数据与观察结论](docs/EXPERIMENTS.zh-CN.md)
+### 三个画面分别是怎么做的？
+
+**看 Bridge 的生成效果，请看右上 02。** 左上 01 是两种方法共同的参考。右上 02 和左下 03 分别从这段素材出发，互不串联。
+
+| 视频位置与标号 | 画面如何产生 | 对照时看什么 |
+|---|---|---|
+| **左上 01 · 参考片段** | 从剪辑中取出这一镜，按时间对齐并缩放展示，未做 AI 人脸编辑 | 先确认原演员的姿态、镜头运动、配角位置、字幕和数字的出现时机 |
+| **右上 02 · Tela H3 首采** | ComfyUI 把每窗视频、提示词和该窗启用的肖像图交给 **MiniMax H3 Ref2VA**。后窗锁定前窗尾部的音视频潜变量，其余区域由模型整幅重绘。04 生成直接接 08 解码，跳过 05 放大和 06 精修 | 即使要求只换脸，头发、衣服、路人、背景与文字也可能一起改变。两次实验的 9 处接续检查都针对这一路 |
+| **左下 03 · 独立局部换脸** | 在参考帧上用 **SCRFD** 定位人脸，**ArcFace** 提取目标肖像特征，**InSwapper 128** 生成人脸，再用蒙版贴回原镜头。由独立的离线脚本完成，未调用 Tela | 镜头和字幕来自参考画面。实验 B 的字幕区域逐像素一致只在这一路的无损母版上验证。Bridge 工作流不包含这套换脸脚本 |
+
+**右下是读数和解说。** 分窗条和重叠帧数属于右上 02，进入各窗新增画面时切换。两条对照视频各自从第 0 帧计时，整屏共用参考片段的声音。画面编号与工作流节点编号彼此独立。
+
+**建议暂停对照**　实验 A 片内第 25 秒看人物重新入镜后的面部轮廓。实验 B 第 31 秒比较三处画面下缘，右上漏掉了含 5,137 的一行字幕。第 70 秒再看红色数字，右上已经出现，左上尚未出现。
+
+[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [逐路方法与测量结果](docs/EXPERIMENTS.zh-CN.md) · [实现与局限](docs/RESEARCH.zh-CN.md)
 
 **参考剪辑**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/)，由 [w空丶](https://space.bilibili.com/570144366/) 于 2023 年 8 月 7 日发布在哔哩哔哩。两条实验的参考画面与音轨均取自该合集。 [素材与转载说明](THIRD_PARTY_NOTICES.md)
 
