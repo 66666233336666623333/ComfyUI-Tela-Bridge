@@ -1,0 +1,35 @@
+96ee877bad89a6f742b0f6ed3d486975b084132d Test native refine channel order, sigma mixing and frozen audio
+9c588fc934828c1b4ad847155528e9c2dc844815 Cover latent protocol discovery and rejection of incomplete or path-based requests
+31d7c11a0af8de5a2c03b09c88679c0ec488fd20 Disambiguate CUTLASS CompactLambda dependent alias for MSVC 19.44
+7ce228a7cf3809f624cd81215cc2c8636247285d Run latent assertions before optional oracle dataset lookup
+0ba23836ad5c084e34b7ac2c750da6352c49b13a Route in-memory H3 generation and frozen-audio refinement through the resident pipeline
+62938e58db2b8d909ce59fe54cad3cb3a37ba538 Extend the serialized Tela HTTP queue with multipart H3 latent jobs and cancellation
+c7cdaff590586fef0c36ff5a4d9f1ea7ace6a329 Exchange H3 presentation tags, BF16 embeddings and native reference sheets without re-encoding
+7a7113e1c27cb4127a2d5f083ae24aad226227f1 Expose native H3 window schedules and verify ordered branch LoRAs and audio inputs
+9a19508330bf06bdf08424b594e45b1aebd71c95 Size windowed DiT text and reference buffers independently from total rows
+0fa450d343cfdc6be376b3d460ee2e10a6c4568e Pass ordered per-window pictures and prompts through the resident latent server
+23124db782ae19dbd1aaded1edc2b1f14e262a44 Apply matching Qwen and DiT picture subsets and test independent window layouts
+25e0f132e08fee3d1d847a9cd324a0a9e71135b0 Support positioned H3 windows, independent image banks and a first-window video guide
+2bf82e701d30ca57c7518c35dcbfed168b4a345a Encode per-scene H3 frame anchors and report their actual placement across overlapping windows
+3e209d06540cc5ce5d92cd24281d927b633bc1f3 Pin external H3 audio and video prefixes and accept validated packed requests on the resident server
+
+ native/CMakeLists.txt                              |   1 +
+ native/apps/tela/serve.cpp                         |  75 ++++-
+ native/apps/tela/serve.h                           | 238 +++++++++++++-
+ native/src/engine/engine.cpp                       |   5 +-
+ native/src/engine/engine_internal.h                |   2 +-
+ native/src/engine/pipeline.h                       |  47 +++
+ native/src/models/h3/codecs.cpp                    |   8 +-
+ native/src/models/h3/dit.h                         |   2 +-
+ native/src/models/h3/dit_sampler.cpp               |   6 +-
+ native/src/models/h3/dit_windowed.cpp              |   5 +
+ native/src/models/h3/pack.cpp                      |  90 +++++-
+ native/src/models/h3/pack.h                        |  15 +-
+ native/src/models/h3/pipeline.cpp                  | 341 ++++++++++++++++++++-
+ native/src/models/h3/request.cpp                   |  12 +-
+ native/src/models/h3/stages.h                      |   2 +-
+ native/tests/cpu/engine_pack.cpp                   |  30 ++
+ native/tests/cpu/engine_serve.cpp                  |  74 +++++
+ native/tests/cpu/engine_window_plan.cpp            | 134 ++++++++
+ native/third_party/cutlass/include/cute/stride.hpp |   6 +-
+ 19 files changed, 1040 insertions(+), 53 deletions(-)

@@ -1,0 +1,1777 @@
+diff --git a/native/CMakeLists.txt b/native/CMakeLists.txt
+index f614e38b242fd66c4bb86e38c1a742aed6e24bab..d606695cac8b864ecd5d7f384683d5d7f061ff1b 100644
+--- a/native/CMakeLists.txt
++++ b/native/CMakeLists.txt
+@@ -461,6 +461,7 @@ if(H3_TESTS)
+   add_dependencies(test_engine_options h3-cli)
+   h3_add_test(cpu engine_output_name tests/cpu/engine_output_name.cpp h3_engine)
+   h3_add_test(cpu engine_pack tests/cpu/engine_pack.cpp h3_engine)
++  h3_add_test(cpu engine_window_plan tests/cpu/engine_window_plan.cpp h3_engine)
+   h3_add_test(cpu engine_preview tests/cpu/engine_preview.cpp h3_engine)
+   target_sources(test_engine_preview PRIVATE apps/tela/preview.cpp)
+   h3_add_test(cpu engine_preview_hud tests/cpu/engine_preview_hud.cpp h3_engine)
+diff --git a/native/apps/tela/serve.cpp b/native/apps/tela/serve.cpp
+index 5f0b574bf52884db8c4ee7e0b4337dd3f4bdef14..9039397d00016ea0e3405e84911eeed40651dd92 100644
+--- a/native/apps/tela/serve.cpp
++++ b/native/apps/tela/serve.cpp
+@@ -1,6 +1,7 @@
+ #include "cli.h"
+ #include "serve.h"
+ 
++#include "engine/engine_internal.h"
+ #include "engine/options.h"
+ #include "engine/pipeline.h"
+ 
+@@ -158,7 +159,9 @@ HttpRequest read_http(Socket fd) {
+   HttpRequest req = parse_http_request(buf);
+   if (req.method == "POST" && req.path != "/free" && !req.has_content_length)
+     throw std::runtime_error("POST request requires Content-Length header");
+-  if (req.content_length > k_max_body) throw BadRequest("HTTP body exceeds 64 MiB limit", std::nullopt, 413);
++  const bool latent = req.path == "/h3/generate" || req.path == "/h3/refine" || req.path == "/h3/request";
++  const std::size_t limit = latent ? (512u << 20) : k_max_body;
++  if (req.content_length > limit) throw BadRequest("request body too large", std::nullopt, 413);
+   while (req.body.size() < req.content_length) {
+     const std::ptrdiff_t n = recv_bounded(fd, chunk, std::min(sizeof chunk, req.content_length - req.body.size()), deadline);
+     if (n <= 0) throw std::runtime_error("client closed connection before body completed");
+@@ -191,13 +194,16 @@ struct ParsedRefs {
+   fs::path audio;
+ };
+ 
+-ParsedRefs parse_refs(const std::vector<std::string>& refs) {
++ParsedRefs parse_refs(const std::vector<std::string>& refs, bool strict) {
+   ParsedRefs out;
+   for (const std::string& spec : refs) {
+     const ParsedRef ref = parse_ref_spec(spec);
+     if (ref.kind == RefKind::image) out.sheets.push_back({ref.path, ref.mp});
+     else if (ref.kind == RefKind::video) out.guides.push_back({ref.path, ref.mp});
+-    else out.audio = ref.path;
++    else {
++      if (strict && !out.audio.empty()) throw std::runtime_error("only one standalone audio reference is supported");
++      out.audio = ref.path;
++    }
+   }
+   return out;
+ }
+@@ -242,6 +248,28 @@ std::string find_option_value(std::span<const std::string> opts, std::string_vie
+   return out;
+ }
+ 
++void write_latents(const fs::path& path, const engine::RenderResult& out) {
++  std::vector<std::pair<std::string, TensorView>> tensors;
++  auto add = [&](const char* name, std::span<const float> data, std::vector<std::int64_t> shape) {
++    std::size_t count = 1;
++    for (auto dim : shape) count *= std::size_t(dim);
++    if (data.size() != count || !count) throw std::runtime_error("invalid latent output size");
++    tensors.emplace_back(name, TensorView{Dtype::f32, std::move(shape), std::as_bytes(data).data(), data.size_bytes()});
++  };
++  add("video", out.latent, {1, out.latent_c, out.latent_t, out.latent_h, out.latent_w});
++  if (out.audio_t) {
++    add("audio_scaled", out.scaled_audio, {1, 32, 2, out.audio_t});
++    add("audio_scale", {&out.audio_scale, 1}, {1});
++  }
++  for (const auto& t : out.conditioning)
++    tensors.emplace_back(t.name, TensorView{t.dtype, t.shape, t.bytes.data(), t.bytes.size()});
++  if (!out.audio.empty()) add("pcm", out.audio, {std::int64_t(out.audio.size() / 2), 2});
++  std::vector<std::pair<std::string, std::string>> meta = {
++      {"format", "tela-h3-v1"}, {"audio_rate", std::to_string(out.audio_rate)},
++      {"frames", std::to_string(out.frame_count)}, {"fps", "24"}};
++  write_safetensors(path, tensors, meta);
++}
++
+ RenderResult execute_render(ServerState& st, const RenderJob& job, const ProgressFn& on_progress) {
+   const auto wall_t0 = Clock::now();
+   ParsedRefs refs;
+@@ -255,7 +283,7 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+   if (job.pix_fmt) encode.pix_fmt = *job.pix_fmt;
+   try {
+     engine::validate_video_encode(encode);
+-    refs = parse_refs(job.refs);
++    refs = parse_refs(job.refs, bool(job.latent));
+     if (!job.size.empty()) apply_size_spec(job.size, width, height, job_opts, "size");
+     if ((width != 0 || height != 0) && (width <= 0 || height <= 0))
+       throw std::runtime_error("width and height must both be positive");
+@@ -274,7 +302,13 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+         target_family.clear();
+       }
+     }
+-    eff_options = build_effective_options(st.policy, resolved_ckpt, target_family, job_opts);
++    if (job.latent) {
++      auto policy = st.policy;
++      std::erase_if(policy.global_options, [](const auto& o) { return parse::split_pair(o, true).key == "lora"; });
++      eff_options = build_effective_options(policy, resolved_ckpt, target_family, job_opts);
++    } else {
++      eff_options = build_effective_options(st.policy, resolved_ckpt, target_family, job_opts);
++    }
+   } catch (const std::exception& e) {
+     throw BadRequest(e.what());
+   }
+@@ -288,6 +322,10 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+     sheet_views.push_back({sheet_imgs[i].rgb.data(), sheet_imgs[i].width, sheet_imgs[i].height, refs.sheets[i].mp});
+   const int max_clip_frames = frames > 0 ? frames + 32 : 0;
+   const std::vector<engine::Clip> clips = read_clips_parallel(refs.guides, max_clip_frames);
++  if (job.latent && clips.size() == 1 && !clips.front().audio.empty() && !refs.audio.empty())
++    throw std::runtime_error("disable the single guide soundtrack before supplying standalone audio");
++  if (job.latent && job.audio == "forced" && refs.audio.empty() && (clips.size() != 1 || clips.front().audio.empty()))
++    throw std::runtime_error("forced audio requires a standalone track or a single guide with sound");
+   const std::vector<h3_video> guide_views = make_guide_views(clips, refs.guides);
+   const engine::Pcm sound = refs.audio.empty() ? engine::Pcm{} : engine::read_pcm(refs.audio);
+   const double io_in_ms = since_ms(io_in_t0);
+@@ -296,6 +334,8 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+                                         width, height, frames, job.seed, job.prompt_neg, job.cfg);
+ 
+   OwnedOutput owned;
++  engine::RenderResult tensors;
++  auto windows = nlohmann::json::array(), loras = nlohmann::json::array();
+   double dit_ms = 0;
+   double out_fps = double(k_default_video_fps);
+   {
+@@ -313,7 +353,26 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+     ProgressGuard pguard{on_progress ? st.engine : nullptr};
+     if (on_progress) h3_set_progress(st.engine, relay_progress, const_cast<ProgressFn*>(&on_progress));
+     h3_outputs out{};
+-    if (h3_render(st.engine, &inputs, &out)) throw std::runtime_error(h3_error(st.engine));
++    if (job.latent) {
++      engine::detail::render(*st.engine, inputs, out, job.latent.get());
++      tensors = std::move(st.engine->last_result);
++      for (const auto& w : tensors.window_spans) {
++        windows.push_back({{"video_begin", w.video_begin}, {"video_len", w.video_len},
++                           {"audio_begin", w.audio_begin}, {"audio_len", w.audio_len}});
++        if (!job.latent->window_plan.empty()) {
++          auto& record = windows.back();
++          record["pictures"] = job.latent->window_plan.at(windows.size() - 1).pictures;
++          record["text_rows"] = w.text_rows;
++          record["image_rows"] = w.image_rows;
++          if (!job.latent->frame_files.empty()) record["keyframe_indices"] = w.keyframe_indices;
++          if (job.latent->window_plan.front().video) record["video"] = windows.size() == 1;
++        }
++      }
++      for (const auto& file : st.engine->options.loras)
++        loras.push_back({{"name", file.path.filename().string()}, {"weight", file.strength}});
++    } else if (h3_render(st.engine, &inputs, &out)) {
++      throw std::runtime_error(h3_error(st.engine));
++    }
+     if (out.step_ms && out.steps > 0) dit_ms = std::accumulate(out.step_ms, out.step_ms + out.steps, 0.0);
+     h3_output_spec spec{};
+     h3_get_output_spec(st.engine, &spec);
+@@ -324,11 +383,13 @@ RenderResult execute_render(ServerState& st, const RenderJob& job, const Progres
+   const auto io_out_t0 = Clock::now();
+   if (out_path.has_parent_path()) fs::create_directories(out_path.parent_path());
+   const h3_outputs v = owned.view();
+-  write_output_media(v, out_path, encode, out_fps);
++  if (job.latent) write_latents(out_path, tensors);
++  else write_output_media(v, out_path, encode, out_fps);
+   return RenderResult{
+       job.out, since_ms(wall_t0), dit_ms, v.encode_ms, v.pack_ms, v.restore_ms,
+       v.sample_ms, v.decode_ms, io_in_ms + since_ms(io_out_t0), v.is_cache_hit != 0,
+       v.frame_count, v.width, v.height, v.audio_samples, v.audio_rate,
++      tensors.weight_loads, tensors.video_decodes, v.peak_bytes, tensors.reused_conditioning, tensors.applied_sigmas, std::move(windows), std::move(loras),
+   };
+ }
+ 
+diff --git a/native/apps/tela/serve.h b/native/apps/tela/serve.h
+index 4abadc62572ce9ac70651d87cf748b36a9751eb7..20cb1d6aff5e27c34bd421c3eed71a7928f10693 100644
+--- a/native/apps/tela/serve.h
++++ b/native/apps/tela/serve.h
+@@ -80,6 +80,7 @@ struct BadRequest : std::runtime_error {
+ };
+ 
+ struct RenderJob {
++  std::shared_ptr<engine::LatentTask> latent;
+   std::vector<std::string> refs, options;
+   std::string prompt, prompt_neg, size, audio, sampler, out, model;
+   float cfg = 0.0f;
+@@ -94,6 +95,10 @@ struct RenderResult {
+   double wall_ms = 0, dit_ms = 0, encode_ms = 0, pack_ms = 0, restore_ms = 0, sample_ms = 0, decode_ms = 0, io_ms = 0;
+   bool cache_hit = false;
+   int frames = 0, width = 0, height = 0, audio_samples = 0, audio_rate = 0;
++  std::uint64_t weight_loads = 0, video_decodes = 0, peak_bytes = 0;
++  bool reused_conditioning = false;
++  std::vector<float> sigmas;
++  nlohmann::json windows = nlohmann::json::array(), loras = nlohmann::json::array();
+ };
+ 
+ using ProgressFn = std::function<void(int)>;
+@@ -1142,6 +1147,204 @@ inline nlohmann::json parse_request_fields(const HttpRequest& req, const std::fi
+   return j;
+ }
+ 
++inline std::vector<engine::WindowCondition> parse_window_plan(const nlohmann::json& plan, int window, int frames) {
++  if (!window || !plan.is_array() || plan.size() < 2 || plan.size() > 168)
++    throw BadRequest("window_plan requires explicit windows and 2..168 entries");
++  std::vector<engine::WindowCondition> result;
++  std::size_t bytes = 0;
++  const bool positioned = plan.front().contains("start_frame");
++  std::map<int, int> anchors;
++  const auto parse_anchor = [&](const nlohmann::json& value, int residue) {
++    if (!value.is_object() || value.size() != 2 || !value.contains("picture") || !value.contains("frame") ||
++        !value["picture"].is_number_integer() || value["picture"] < 1 || value["picture"] > 336 ||
++        !value["frame"].is_number_integer() || value["frame"] < 0 || value["frame"] >= frames ||
++        value["frame"].get<int>() % 17 != residue)
++      throw BadRequest("invalid timeline keyframe position or picture");
++    engine::FrameAnchor a{value["picture"].get<int>(), value["frame"].get<int>()};
++    if (anchors.emplace(a.frame, a.picture).first->second != a.picture) throw BadRequest("conflicting timeline keyframes");
++    return a;
++  };
++  for (const auto& beat : plan) {
++    if (beat.contains("start_frame") != positioned) throw BadRequest("expected start_frame for every window");
++    const auto fields = 2u + positioned + beat.contains("video") + beat.contains("first_frame") + beat.contains("last_frame");
++    if (!beat.is_object() || beat.size() != fields || !beat.contains("prompt") || !beat["prompt"].is_string() ||
++        !beat.contains("pictures") || !beat["pictures"].is_array() || beat["pictures"].size() > 9)
++      throw BadRequest("window_plan expects prompt and pictures");
++    auto& entry = result.emplace_back();
++    if (beat.contains("first_frame")) entry.first = parse_anchor(beat["first_frame"], 0);
++    if (beat.contains("last_frame")) entry.last = parse_anchor(beat["last_frame"], 4);
++    if (entry.first.picture && entry.last.picture && entry.first.frame >= entry.last.frame)
++      throw BadRequest("reversed timeline keyframes");
++    if (beat.contains("video")) {
++      if (result.size() != 1 || !beat["video"].is_boolean() || !beat["video"].get<bool>())
++        throw BadRequest("only the first window accepts video=true");
++      entry.video = true;
++    }
++    if (positioned) {
++      const auto& start = beat["start_frame"];
++      if (!start.is_number_integer() || start < 0 || start > frames - window)
++        throw BadRequest("start_frame outside timeline");
++      entry.start_frame = start.get<int>();
++      const int hop = result.size() == 1 ? 0 : entry.start_frame - result[result.size() - 2].start_frame;
++      if (entry.start_frame % 17 || (result.size() == 1 ? entry.start_frame != 0 : hop < 17 || hop > window - 22))
++        throw BadRequest("invalid start_frame or overlap");
++    }
++    entry.prompt = beat["prompt"].get<std::string>();
++    bytes += entry.prompt.size();
++    if (entry.prompt.find_first_not_of(" \t\r\n") == std::string::npos || entry.prompt.find('\0') != std::string::npos ||
++        entry.prompt.size() > 65536 || bytes > (1u << 20))
++      throw BadRequest("invalid window_plan prompt or text budget exceeded");
++    for (const auto& id : beat["pictures"]) {
++      if (!id.is_number_integer() || id < 1 || id > 9 * 168) throw BadRequest("picture index outside timeline gallery");
++      const int index = id.get<int>();
++      if (std::find(entry.pictures.begin(), entry.pictures.end(), index) != entry.pictures.end())
++        throw BadRequest("duplicate picture in window_plan");
++      entry.pictures.push_back(index);
++    }
++  }
++  if (positioned && result.back().start_frame + window != frames)
++    throw BadRequest("last start_frame must align to the tail");
++  if (!anchors.empty())
++    for (const auto& beat : result)
++      if (beat.video || !beat.pictures.empty()) throw BadRequest("timeline keyframes exclude references");
++  return result;
++}
++
++inline nlohmann::json latent_fields(const HttpRequest& req, const std::filesystem::path& dir,
++                                    std::atomic<std::uint64_t>& seq, std::vector<std::filesystem::path>& refs,
++                                    std::vector<std::filesystem::path>& tracked, RenderJob& job) {
++  const bool refine = req.path == "/h3/refine";
++  const bool replay = req.path == "/h3/request";
++  job.latent = std::make_shared<engine::LatentTask>();
++  bool first = false, last = false;
++  nlohmann::json j;
++  try {
++    for (const auto& p : parse_multipart(req.content_type, req.body)) {
++      if (p.name == "config" && j.is_null()) {
++        j = nlohmann::json::parse(p.data);
++      } else if ((p.name == "request" && replay && job.latent->packed_request.empty()) ||
++                 (p.name == "prefix" && !replay && job.latent->prefix.empty())) {
++        auto& file = replay ? job.latent->packed_request : job.latent->prefix;
++        file = dir / ("tensor_" + std::to_string(++seq) + ".safetensors");
++        tracked.push_back(file);
++        write_binary_file(file, p.data);
++      } else if (replay) {
++        throw BadRequest("expected a single packed request and config");
++      } else if (p.name == "latent" && refine && job.latent->input.empty()) {
++        auto file = dir / ("latent_" + std::to_string(++seq) + ".safetensors");
++        tracked.push_back(file);
++        write_binary_file(file, p.data);
++        job.latent->input = file;
++      } else if (p.name == "keyframe") {
++        auto& bank = job.latent->frame_files;
++        if (bank.size() >= 336) throw BadRequest("too many timeline keyframes");
++        bank.push_back(materialize_upload(dir, seq, p.data, p.filename, tracked));
++      } else if (p.name == "ref" || p.name == "first_frame" || p.name == "last_frame") {
++        if (p.name == "first_frame" && std::exchange(first, true)) throw BadRequest("duplicate first_frame");
++        if (p.name == "last_frame" && std::exchange(last, true)) throw BadRequest("duplicate last_frame");
++        auto file = materialize_upload(dir, seq, p.data, p.filename, tracked);
++        if (p.name == "ref") refs.push_back(file);
++        else job.options.push_back(p.name + "=" + file.string());
++      } else {
++        throw BadRequest("unknown or duplicate latent form field");
++      }
++    }
++    if (!j.is_object() || refine != !job.latent->input.empty()) throw BadRequest("missing config or latent upload");
++    if (replay) {
++      if (job.latent->packed_request.empty()) throw BadRequest("missing packed request");
++      for (const auto& [k, v] : j.items())
++        if (k != "width" && k != "height" && k != "frames" && k != "steps" && k != "model" && k != "loras")
++          throw BadRequest("packed request owns conditioning and sampling", k);
++      j["prompt"] = "packed H3";
++      j["audio"] = "generate";
++    }
++    if (!job.latent->prefix.empty() || j.contains("prefix_frames") || j.contains("history_frames")) {
++      const JsonReader fields{j};
++      const int count = fields.opt_int("prefix_frames", 5, 2878).value_or(0);
++      const int history = fields.opt_int("history_frames", 5, 2878).value_or(0);
++      const int frames = fields.opt_int("frames", 5, 2878).value_or(0);
++      if (job.latent->prefix.empty() || count % 17 != 5 || history % 17 != 5 ||
++          count >= std::min(history, frames) || history + frames - count > 2878 ||
++          j.value("audio", "") != "generate" || j.contains("window_plan") ||
++          j.value("window_frames", 0) != 0 || first || last)
++        throw BadRequest("prefix requires a single window, generated audio and valid history/overlap");
++      job.latent->prefix_frames = count;
++      job.latent->history_frames = history;
++      j.erase("prefix_frames");
++      j.erase("history_frames");
++    }
++    for (const auto& [k, v] : j.items()) {
++      if (k != "prompt" && k != "negative_prompt" && k != "seed" && k != "width" && k != "height" &&
++          k != "frames" && k != "steps" && k != "sampler" && k != "cfg" && k != "model" && k != "audio" &&
++          k != "window_frames" && k != "window_overlap" && k != "window_rope" && k != "window_blend" &&
++          k != "window_plan" && k != "loras" && k != "sigmas") throw BadRequest("unknown latent parameter", k);
++    }
++    const auto leaf = [](const std::string& name) {
++      if (name.empty() || name.find_first_of("/\\:") != std::string::npos || name.find('\0') != std::string::npos ||
++          name == "." || name == "..") throw BadRequest("expected a model filename");
++    };
++    if (j.contains("model")) leaf(j.at("model").get<std::string>());
++    if (j.contains("loras")) {
++      const auto& loras = j.at("loras");
++      if (!loras.is_array() || loras.size() > 16) throw BadRequest("expected up to 16 LoRAs");
++      for (const auto& lora : loras) {
++        if (!lora.is_object() || lora.size() != 2 || !lora.contains("weight") || !lora.at("weight").is_number())
++          throw BadRequest("expected LoRA name and numeric weight");
++        auto name = lora.at("name").get<std::string>();
++        leaf(name);
++        const auto gain = lora.at("weight").get<float>();
++        if (!std::isfinite(gain) || std::abs(gain) > 10) throw BadRequest("invalid LoRA weight");
++        job.options.push_back("lora=" + name + ":" + nlohmann::json(gain).dump() + ":branch");
++      }
++    }
++    const JsonReader fields{j};
++    const int window = fields.opt_int("window_frames", 0, 2878).value_or(0);
++    const int overlap = fields.opt_int("window_overlap", 0, 2877).value_or(0);
++    if (window && (window < 39 || window % 17 != 5))
++      throw BadRequest("window_frames must be 0 or 17n+5 (at least 39)");
++    if (j.contains("window_plan")) {
++      job.latent->window_plan = parse_window_plan(j.at("window_plan"), window, fields.opt_int("frames", 5, 2880).value_or(0));
++      j.erase("window_plan");
++    }
++    const auto& bank = job.latent->frame_files;
++    std::vector<bool> used(bank.size());
++    for (const auto& beat : job.latent->window_plan)
++      for (auto a : {beat.first, beat.last}) {
++        if (!a.picture) continue;
++        if (std::size_t(a.picture) > bank.size()) throw BadRequest("missing uploaded keyframe");
++        used[a.picture - 1] = true;
++      }
++    if (std::find(used.begin(), used.end(), false) != used.end()) throw BadRequest("unused uploaded keyframe");
++    if (!bank.empty() && (first || last || !refs.empty())) throw BadRequest("timeline keyframes exclude other media");
++    if (window && overlap >= window) throw BadRequest("window_overlap must be smaller than window_frames");
++    if (auto rope = fields.opt_str("window_rope", "local or global"); rope && *rope != "local" && *rope != "global")
++      throw BadRequest("invalid window_rope");
++    if (auto blend = fields.opt_str("window_blend", "auto, average, pin or warmup");
++        blend && *blend != "auto" && *blend != "average" && *blend != "pin" && *blend != "warmup")
++      throw BadRequest("invalid window_blend");
++    const int steps = fields.opt_int("steps", 1, 200).value_or(0);
++    const int w = fields.opt_int("width", 32, 8192).value_or(0);
++    const int h = fields.opt_int("height", 32, 8192).value_or(0);
++    const int frames = fields.opt_int("frames", 5, 2880).value_or(0);
++    if (!steps || !w || !h || w % 32 || h % 32 || frames % 17 != 5)
++      throw BadRequest("expected steps, dimensions divisible by 32 and 17n+5 frames");
++    if (replay) job.latent->packed_steps = steps;
++    if (refine) {
++      auto& s = job.latent->sigmas;
++      s = j.at("sigmas").get<std::vector<float>>();
++      if (int(s.size()) != steps + 1 || s.front() > 1.f || s.back() != 0.f)
++        throw BadRequest("invalid refine schedule");
++      for (std::size_t i = 1; i < s.size(); ++i)
++        if (!(s[i - 1] > s[i])) throw BadRequest("sigmas must strictly decrease");
++    } else if (j.contains("sigmas")) {
++      throw BadRequest("sigmas require refine");
++    }
++  } catch (const std::exception& e) {
++    throw BadRequest(e.what());
++  }
++  return j;
++}
++
+ inline void validate_job_geometry(const RenderJob& job) {
+   int w = job.width, h = job.height;
+   std::vector<std::string> dummy;
+@@ -1239,7 +1442,10 @@ class ApiRouter {
+ 
+   HttpResponse dispatch(const HttpRequest& req) {
+     try {
+-      if (req.method == "GET" && req.path == "/health") return handle_health();
++      if (req.method == "GET" && (req.path == "/health" || req.path == "/h3/status")) return handle_health();
++      if (req.method == "POST" && req.path == "/h3/free") return handle_free();
++      if (req.method == "POST" && (req.path == "/h3/generate" || req.path == "/h3/refine" || req.path == "/h3/request"))
++        return handle_video_create(req);
+       if (req.method == "POST" && req.path == "/free") return handle_free();
+       if (req.method == "GET" && req.path == "/v1/models") return handle_models({});
+       if (req.method == "GET" && req.path.starts_with("/v1/models/")) return handle_models(req.path.substr(11));
+@@ -1300,7 +1506,9 @@ class ApiRouter {
+     return std::chrono::duration<double>(end - rec.started_tp).count();
+   }
+ 
+-  static nlohmann::json format_video_job(const VideoRecord& rec) {
++  const std::string engine_id_ = std::to_string(random_seed());
++
++  nlohmann::json format_video_job(const VideoRecord& rec) const {
+     const int frames = rec.result ? rec.result->frames : rec.job.frames;
+     const std::string sz = rec.result
+                                ? (std::to_string(rec.result->width) + "x" + std::to_string(rec.result->height))
+@@ -1316,6 +1524,19 @@ class ApiRouter {
+         {"error", rec.error ? nlohmann::json({{"message", *rec.error}, {"type", "server_error"}, {"code", 500}})
+                             : nlohmann::json(nullptr)},
+     };
++    if (rec.job.latent) {
++      j["object"] = "h3.latent";
++      j["engine_id"] = engine_id_;
++      if (rec.result) {
++        j["reused_conditioning"] = rec.result->reused_conditioning;
++        j["sigmas"] = rec.result->sigmas;
++        j["windows"] = rec.result->windows;
++        j["loras"] = rec.result->loras;
++        j["weight_loads"] = rec.result->weight_loads;
++        j["video_decodes"] = rec.result->video_decodes;
++        j["peak_bytes"] = rec.result->peak_bytes;
++      }
++    }
+     if (rec.result) {
+       j["width"] = rec.result->width;
+       j["height"] = rec.result->height;
+@@ -1347,6 +1568,8 @@ class ApiRouter {
+     return json_response(200, {
+         {"status", "ok"}, {"ok", true}, {"ready", true}, {"version", H3_VERSION},
+         {"abi_version", h3_abi_version()}, {"gpu", backend_.gpu_name},
++        {"latent_protocol", 1}, {"av_prefix", 1}, {"packed_request", 1}, {"window_plan", 1}, {"timeline_v2", true}, {"timeline_keyframes", 1},
++        {"conditioning", true}, {"engine_id", engine_id_}, {"default_model", backend_.default_model},
+         {"vram_free_mb", free_mb}, {"vram_total_mb", total_mb},
+         {"preload_codecs", backend_.preload_codecs}, {"renders", renders()},
+         {"jobs_queued", queued}, {"jobs_in_progress", running},
+@@ -1470,7 +1693,9 @@ class ApiRouter {
+     std::string mask_path;
+     RenderJob job;
+     try {
+-      const nlohmann::json j = detail::parse_request_fields(req, work_dir_, seq_, uploaded_refs, mask_path, owned_inputs);
++      const nlohmann::json j = req.path.starts_with("/h3/")
++          ? detail::latent_fields(req, work_dir_, seq_, uploaded_refs, owned_inputs, job)
++          : detail::parse_request_fields(req, work_dir_, seq_, uploaded_refs, mask_path, owned_inputs);
+       const detail::JsonReader r{j};
+       const auto roots = active_model_roots();
+       populate_job_common(r, uploaded_refs, mask_path, roots, job);
+@@ -1508,7 +1733,7 @@ class ApiRouter {
+     rec->size_label = !job.size.empty() ? job.size
+                       : (job.width > 0 && job.height > 0 ? (std::to_string(job.width) + "x" + std::to_string(job.height)) : "auto");
+     rec->created_at = unix_now();
+-    rec->output_path = work_dir_ / (rec->id + ".mp4");
++    rec->output_path = work_dir_ / (rec->id + (job.latent ? ".safetensors" : ".mp4"));
+     job.out = rec->output_path.string();
+     rec->job = std::move(job);
+     rec->temp_inputs = std::move(owned_inputs);
+@@ -1580,6 +1805,7 @@ class ApiRouter {
+     }
+     if (!std::filesystem::exists(rec.output_path))
+       return json_response(404, openai_error(404, "video content missing on disk", "id"));
++    if (rec.job.latent) return HttpResponse{200, "application/octet-stream", {}, {}, rec.output_path};
+     return HttpResponse{200, "video/mp4",
+                         {{"Content-Disposition", "inline; filename=\"" + rec.id + ".mp4\""}},
+                         {}, rec.output_path};
+@@ -1589,6 +1815,10 @@ class ApiRouter {
+     std::lock_guard<std::mutex> lk(jobs_mu_);
+     const auto it = jobs_.find(std::string(id));
+     if (it == jobs_.end()) return json_response(404, openai_error(404, "video job not found: " + std::string(id), "id"));
++    if (it->second->status == VideoJobStatus::in_progress && it->second->job.latent) {
++      it->second->job.latent->cancelled.store(true);
++      return json_response(202, {{"id", id}, {"cancelling", true}});
++    }
+     if (it->second->status == VideoJobStatus::in_progress)
+       return json_response(409, openai_error(409, "cannot delete a video job while in_progress", "id"));
+     remove_job_files(*it->second);
+diff --git a/native/src/engine/engine.cpp b/native/src/engine/engine.cpp
+index 5046c28939601d44d2cd595fb5cabcde4f089dae..82fb897497fece012154cce239cff3d7fb5f7763 100644
+--- a/native/src/engine/engine.cpp
++++ b/native/src/engine/engine.cpp
+@@ -280,7 +280,7 @@ void set(h3_engine& e, const char* const* options, int count) {
+   commit_engine_state(e, target, std::move(next_pipe), std::move(next), profile);
+ }
+ 
+-void render(h3_engine& e, const h3_inputs& in, h3_outputs& out) {
++void render(h3_engine& e, const h3_inputs& in, h3_outputs& out, const LatentTask* task) {
+   if (!e.is_ready || !e.pipeline)
+     throw std::runtime_error("the engine has no weights loaded: the last h3_set failed, set valid options again");
+   CUDA_CHECK(cudaSetDevice(e.options.device));
+@@ -289,7 +289,8 @@ void render(h3_engine& e, const h3_inputs& in, h3_outputs& out) {
+   perf::state().gpu_limit = e.options.gpu_limit;
+   gpu::DutyScope duty_scope(e.options.gpu_limit);
+ 
+-  e.last_result = e.pipeline->render(in, e.stream, e.progress_fn, e.progress_ctx);
++  e.last_result = task ? e.pipeline->render_latent(in, e.stream, e.progress_fn, e.progress_ctx, *task)
++                       : e.pipeline->render(in, e.stream, e.progress_fn, e.progress_ctx);
+   e.last_meta = e.pipeline->meta();
+   const ModelSpec ms = e.pipeline->spec();
+   e.last_spec = {
+diff --git a/native/src/engine/engine_internal.h b/native/src/engine/engine_internal.h
+index bde4a61c8874e87c6b0b2273b18f229c9314d212..eb1afec9e99d4036f7bcf96ff0bd2ca0a21d9432 100644
+--- a/native/src/engine/engine_internal.h
++++ b/native/src/engine/engine_internal.h
+@@ -52,7 +52,7 @@ bool try_quantize_encoder(const Options& opts, const std::filesystem::path& out_
+ 
+ h3_engine* open(const char* const* options, int count, h3_progress_fn fn, void* ctx);
+ void set(h3_engine& e, const char* const* options, int count);
+-void render(h3_engine& e, const h3_inputs& in, h3_outputs& out);
++void render(h3_engine& e, const h3_inputs& in, h3_outputs& out, const LatentTask* task = nullptr);
+ void free_vram(h3_engine& e);
+ void quantize_checkpoint(const char* const* options, int count, const char* out_path, h3_progress_fn fn, void* ctx);
+ 
+diff --git a/native/src/engine/pipeline.h b/native/src/engine/pipeline.h
+index 19fe040cead47996b6795aa86847d719af66474c..a59b38a00e968e47731a421151046284f75ab5fd 100644
+--- a/native/src/engine/pipeline.h
++++ b/native/src/engine/pipeline.h
+@@ -7,12 +7,14 @@
+ 
+ #include <cuda_runtime.h>
+ 
++#include <atomic>
+ #include <cstddef>
+ #include <cstdint>
+ #include <filesystem>
+ #include <memory>
+ #include <optional>
+ #include <span>
++#include <stdexcept>
+ #include <string>
+ #include <string_view>
+ #include <vector>
+@@ -43,7 +45,49 @@ struct RenderMeta {
+   std::string quant = "int8";
+ };
+ 
++struct FrameAnchor {
++  int picture = 0;
++  int frame = -1;
++};
++
++struct WindowCondition {
++  std::string prompt;
++  std::vector<int> pictures;
++  int start_frame = -1;
++  bool video = false;
++  FrameAnchor first{}, last{};
++};
++
++struct LatentTask {
++  std::vector<WindowCondition> window_plan;
++  std::vector<std::filesystem::path> frame_files;
++  std::filesystem::path input, prefix, packed_request;
++  int prefix_frames = 0, history_frames = 0, packed_steps = 0;
++  std::vector<float> sigmas;
++  std::atomic<bool> cancelled{false};
++};
++
++struct OutputTensor {
++  std::string name;
++  Dtype dtype;
++  std::vector<std::int64_t> shape;
++  std::vector<std::byte> bytes;
++};
++
+ struct RenderResult {
++  std::vector<OutputTensor> conditioning;
++  struct WindowSpan {
++    int video_begin, video_len, audio_begin, audio_len;
++    int text_rows = 0, image_rows = 0;
++    std::vector<int> keyframe_indices{};
++  };
++  std::vector<WindowSpan> window_spans;
++  std::vector<float> applied_sigmas;
++  bool reused_conditioning = false;
++  std::vector<float> scaled_audio;
++  int audio_t = 0;
++  float audio_scale = 1.f;
++  std::uint64_t weight_loads = 0, video_decodes = 0;
+   std::vector<std::uint8_t> frames;
+   int frame_count = 0;
+   int width = 0;
+@@ -73,6 +117,9 @@ struct Pipeline {
+   virtual void configure(const Options& opts, const gpu::Profile& profile, cudaStream_t stream,
+                          h3_progress_fn fn, void* ctx) = 0;
+   virtual RenderResult render(const h3_inputs& in, cudaStream_t stream, h3_progress_fn fn, void* ctx) = 0;
++  virtual RenderResult render_latent(const h3_inputs&, cudaStream_t, h3_progress_fn, void*, const LatentTask&) {
++    throw std::runtime_error("this model does not support latent rendering");
++  }
+   virtual void free_vram(cudaStream_t stream) = 0;
+ };
+ 
+diff --git a/native/src/models/h3/codecs.cpp b/native/src/models/h3/codecs.cpp
+index 5b208970fb8e62690dd0f23fed0e7480747eba1a..c8758d1a56fe9290f23353393eb675c3f3b8aee1 100644
+--- a/native/src/models/h3/codecs.cpp
++++ b/native/src/models/h3/codecs.cpp
+@@ -989,11 +989,15 @@ std::size_t Codecs::decode_scratch_bytes(int t, int h, int w, int audio_t, Audio
+ }
+ 
+ Decoded Codecs::decode(const model::Result& result, const model::Request& request, const h3_inputs& in,
+-                       const Geometry& g, Arena& arena, cudaStream_t stream, AudioMode audio_mode) const {
++                       const Geometry& g, Arena& arena, cudaStream_t stream, AudioMode audio_mode, bool audio_only) const {
+   impl_->release_text_scratch();
+   impl_->release_transient_video_enc();
+   Decoded out;
+-  if (!result.dwd_frames.empty()) {
++  if (audio_only) {
++    out.frame_count = vae::Decoder::output_frames(request.video_t);
++    out.width = request.video_w * 16;
++    out.height = request.video_h * 16;
++  } else if (!result.dwd_frames.empty()) {
+     out.frame_count = result.dwd_frame_count;
+     out.width = result.dwd_width;
+     out.height = result.dwd_height;
+diff --git a/native/src/models/h3/dit.h b/native/src/models/h3/dit.h
+index f6635b78ade4683799e479695840ca2b50d140e7..49373d958aaacb2f431eb938877af6e638a42bb3 100644
+--- a/native/src/models/h3/dit.h
++++ b/native/src/models/h3/dit.h
+@@ -71,7 +71,7 @@ struct Request {
+   layout::Layout layout_uncond_no_kf;
+   int cond_video_no_kf_rows = 0;
+   bool diff_diffusion = false;
+-  int min_timesteps = 0, min_ranges = 0;
++  int min_timesteps = 0, min_ranges = 0, min_text_rows = 0, min_ref_rows = 0;
+   bool force_row_mod = false, force_video_head_t = false;
+ 
+   bool use_no_kf_layout(float sigma) const noexcept {
+diff --git a/native/src/models/h3/dit_sampler.cpp b/native/src/models/h3/dit_sampler.cpp
+index 93d0aae803a2712d03e8ea9dbcbabafe650b0434..c175a9acd0307c1d736b50573c6f9de7a5bddc33 100644
+--- a/native/src/models/h3/dit_sampler.cpp
++++ b/native/src/models/h3/dit_sampler.cpp
+@@ -485,8 +485,8 @@ PreparedLayout size_dit_buffers(Model& model, const Request& request, const plan
+   const layout::Layout& layout = request.layout;
+   const bool req_cfg = has_request_cfg(request);
+   const int rows = req_cfg ? std::max(layout.rows, request.layout_uncond.rows) : layout.rows;
+-  const int text = req_cfg ? std::max(detail::text_rows(request), int(request.text_uncond.size() / text_dim))
+-                           : detail::text_rows(request);
++  const int text = std::max({request.min_text_rows, detail::text_rows(request),
++                             req_cfg ? int(request.text_uncond.size() / text_dim) : 0});
+   const int steps = int(request.sigmas.size()) - 1;
+   const std::size_t video_floats = request.video.size(), floats = video_floats + request.audio.size();
+   if (request.video_h % 2 || request.video_w % 2)
+@@ -513,7 +513,7 @@ PreparedLayout size_dit_buffers(Model& model, const Request& request, const plan
+     }
+   }
+ 
+-  const int ref_rows = std::max(0, max_over_layouts(request, req_cfg, [](const layout::Layout& l) {
++  const int ref_rows = std::max(request.min_ref_rows, max_over_layouts(request, req_cfg, [](const layout::Layout& l) {
+                                   return l.ref_video_end - l.ref_video_begin;
+                                 }));
+   const detail::DitScratchBytes sc =
+diff --git a/native/src/models/h3/dit_windowed.cpp b/native/src/models/h3/dit_windowed.cpp
+index 8d0bc10a3d76f8ac251d1651baac0ab51cbcc950..5b9e78d74d90bd8fd4871302c5baa293154cfef8 100644
+--- a/native/src/models/h3/dit_windowed.cpp
++++ b/native/src/models/h3/dit_windowed.cpp
+@@ -1035,6 +1035,11 @@ Request make_window_request(const Request& base, std::span<const ContextWindow>
+     if (any_pin_a && tmpl.pin_audio.empty() && tmpl.audio_len > 1) tmpl.pin_audio = {0, 1};
+   }
+   Request out = build_window_request(base, tmpl, seq_steps > 0, true);
++  for (const auto& w : windows) {
++    const auto& text = w.text.empty() ? base.text : w.text;
++    out.min_text_rows = std::max(out.min_text_rows, int(text.size() / text_dim));
++    out.min_ref_rows = std::max(out.min_ref_rows, w.layout.ref_video_end - w.layout.ref_video_begin);
++  }
+   if (base.sigmas.size() >= 2) {
+     const int steps = int(base.sigmas.size()) - 1;
+     const int k = std::clamp(seq_steps, 0, steps);
+diff --git a/native/src/models/h3/pack.cpp b/native/src/models/h3/pack.cpp
+index 175b883600d30fbf7060bfb60bc1765e3553f5a0..30d0fd47c2e9e3ecd5a0348166b48927d1b650fd 100644
+--- a/native/src/models/h3/pack.cpp
++++ b/native/src/models/h3/pack.cpp
+@@ -1,6 +1,7 @@
+ #include "models/h3/pack.h"
+ 
+ #include "engine/inpaint.h"
++#include "engine/pipeline.h"
+ #include "models/h3/layout.h"
+ 
+ #include <algorithm>
+@@ -360,6 +361,7 @@ struct SequenceSlice {
+   std::span<const PackedRefMod> refmods;
+   double rope_shift = 0.0;
+   bool is_remake = false;
++  const WindowCondition* selection = nullptr;
+ };
+ 
+ struct PackedSequence {
+@@ -380,6 +382,7 @@ PackedSequence build_sequence(const SequenceSlice& s, bool build_cond = true) {
+   std::vector<float> cond_video, cond_audio;
+   seq.text(s.prompt);
+ 
++  const std::size_t sheet_count = s.selection ? s.selection->pictures.size() : s.sheets.size();
+   double sheets_cursor = double(text_rows);
+   std::vector<double> guide_cursors;
+   guide_cursors.reserve(s.guides.size());
+@@ -389,9 +392,9 @@ PackedSequence build_sequence(const SequenceSlice& s, bool build_cond = true) {
+     const double guide_span = s.guides.empty() ? 0.0 : time_span(s.guides[0].t);
+     if (!s.guides.empty()) guide_cursors.push_back(double(text_rows));
+     sheets_cursor = double(text_rows) + guide_span;
+-    refmod_cursor = sheets_cursor + double(s.sheets.size()) + s.rope_shift;
++    refmod_cursor = sheets_cursor + double(sheet_count) + s.rope_shift;
+   } else {
+-    double cursor = double(text_rows) + double(s.sheets.size()) + s.rope_shift;
++    double cursor = double(text_rows) + double(sheet_count) + s.rope_shift;
+     for (const PackedGuide& pg : s.guides) {
+       guide_cursors.push_back(cursor);
+       cursor += std::max(pg.ref_audio_t > 0 ? double(pg.ref_audio_t) : 0.0, time_span(pg.t));
+@@ -420,7 +423,9 @@ PackedSequence build_sequence(const SequenceSlice& s, bool build_cond = true) {
+ 
+   auto emit_sheets = [&] {
+     double c = sheets_cursor;
+-    for (std::size_t si = 0; si < s.sheets.size(); ++si) {
++    for (std::size_t i = 0; i < sheet_count; ++i) {
++      const std::size_t si = s.selection ? std::size_t(s.selection->pictures[i]) - 1 : i;
++      if (si >= s.sheets.size()) fail("window picture index out of range");
+       const Sheet& sh = s.sheets[si];
+       seq.video_sparse(Kind::ref_img, 1, frame_of(sh.h, sh.w), c, sh.keep);
+       if (build_cond) append_filtered(cond_video, s.sheet_rows[si], sh.keep);
+@@ -581,6 +586,51 @@ void init_request_noise(model::Request& r, const Encoded& e, const Geometry& g,
+ 
+ }
+ 
++PrefixSpan prefix_span(int history, int frames, int overlap) {
++  for (const int f : {history, frames, overlap})
++    if (f < 5 || f > 2878 || f % 17 != 5) fail("prefix: expected 17n+5 frames");
++  if (overlap >= std::min(history, frames) || history + frames - overlap > 2878)
++    fail("prefix: invalid overlap or total duration");
++  // Independent windows round the 40 Hz clock separately. Preserve the absolute end tick.
++  const auto ticks = [](int f) { return (5 * f + 1) / 3; };
++  return {5 * (overlap / 17) + 2, ticks(history) + ticks(frames) - ticks(history + frames - overlap)};
++}
++
++void pin_prefix(model::Request& r, PrefixSpan span, std::span<const float> video, std::span<const float> audio) {
++  if (!r.mask_video.empty()) fail("prefix: incompatible with canvas");
++  const auto pin = [](std::vector<float>& clean, std::vector<float>& mask, std::span<const float> tail,
++                      std::size_t lanes, std::size_t stride, std::size_t count) {
++    if (!count || count >= stride || tail.size() != lanes * count || clean.size() != lanes * stride ||
++        (!mask.empty() && mask.size() != clean.size()) ||
++        !std::all_of(tail.begin(), tail.end(), [](float x) { return std::isfinite(x); }))
++      fail("prefix: invalid shape or nonfinite values");
++    if (mask.empty()) mask.assign(clean.size(), 1.f);
++    for (std::size_t i = 0; i < lanes; ++i) {
++      std::copy_n(tail.begin() + i * count, count, clean.begin() + i * stride);
++      std::fill_n(mask.begin() + i * stride, count, 0.f);
++    }
++  };
++  const auto hw = std::size_t(r.video_h) * r.video_w;
++  pin(r.clean_video, r.mask_video, video, latent_channels, hw * r.video_t, hw * span.video);
++  pin(r.clean_audio, r.mask_audio, audio, audio_in * audio_streams, r.audio_t, span.audio);
++  r.video = noise_scaling(r.sigmas.front(), r.noise_video, r.clean_video);
++  r.audio = noise_scaling(r.sigmas.front(), r.noise_audio, r.clean_audio);
++}
++
++void refine_latents(model::Request& r, std::vector<float> video, std::vector<float> scaled_audio) {
++  const auto finite = [](float x) { return std::isfinite(x); };
++  if (video.size() != r.noise_video.size() || scaled_audio.size() != r.noise_audio.size() ||
++      !std::all_of(video.begin(), video.end(), finite) || !std::all_of(scaled_audio.begin(), scaled_audio.end(), finite))
++    fail("refine: wrong latent size or nonfinite samples");
++  check_knots(r.sigmas, "refine");
++  if (r.sigmas.front() > 1.f || r.sigmas.back() != 0.f) fail("refine: invalid sigma range");
++  r.clean_video = std::move(video);
++  r.clean_audio = std::move(scaled_audio);
++  r.mask_audio.assign(r.clean_audio.size(), 0.f);
++  r.video = noise_scaling(r.sigmas.front(), r.noise_video, r.clean_video);
++  r.audio = noise_scaling(r.sigmas.front(), r.noise_audio, r.clean_audio);
++}
++
+ model::Request pack(const Encoded& e, const h3_inputs& inputs, const PackSettings& settings) {
+   const h3_inputs eff_inputs = inputs_with_keyframe_canvas(inputs, e);
+   const Geometry g = geometry(eff_inputs, effective_pack_settings(settings, e.refmods));
+@@ -764,7 +814,8 @@ struct WindowPackShared {
+ };
+ 
+ PackedWindow pack_single_window(const WindowPackShared& sh, const Window& win, const Prompt& win_prompt,
+-                                bool is_windowed, bool is_window_rope_global, bool has_custom_prompts) {
++                                bool is_windowed, bool is_window_rope_global, bool has_custom_prompts,
++                                const WindowCondition* selection) {
+   if (win.video_begin < 0 || win.video_len <= 0 || win.video_begin + win.video_len > sh.g.video_t)
+     fail("pack_windows: video window out of bounds");
+   if (win.video_begin % 5 != 0 || (win.video_len >= 5 && (win.video_len - 2) % 5 != 0))
+@@ -819,7 +870,7 @@ PackedWindow pack_single_window(const WindowPackShared& sh, const Window& win, c
+   }
+ 
+   std::vector<PackedGuide> win_guides;
+-  if (sh.has_guide) {
++  if (sh.has_guide && (!selection || selection->video)) {
+     win_guides.push_back({sh.guide, g_len, win_guide_rows, win_keep,
+                           sh.ref_audio_total_t > 0 ? win.ref_audio_len : 0, win_ref_audio_rows,
+                           sh.pcrg.active, win_pcrg_keep, win_pcrg_cache});
+@@ -833,10 +884,11 @@ PackedWindow pack_single_window(const WindowPackShared& sh, const Window& win, c
+       .standalone_audio_rows = !sh.has_guide ? std::span<const float>(win_ref_audio_rows) : std::span<const float>{},
+       .refmods = sh.refmods,
+       .rope_shift = is_window_rope_global ? win.time_origin : 0.0,
+-      .is_remake = sh.g.is_remake,
++      .is_remake = sh.g.is_remake, .selection = selection,
+   });
+ 
+   PackedWindow pw;
++  for (const auto& kf : win_keyframes) pw.keyframe_indices.push_back(kf.frame_index + win_px_begin);
+   pw.layout = std::move(packed.layout);
+   pw.cond_video = std::move(packed.cond_video);
+   pw.cond_audio = std::move(packed.cond_audio);
+@@ -848,7 +900,8 @@ PackedWindow pack_single_window(const WindowPackShared& sh, const Window& win, c
+ 
+ WindowPlan plan_windows(int total_video_t, int total_audio_t, int total_ref_audio_t,
+                         int window_frames, int window_overlap, std::size_t effective_vram_budget,
+-                        int video_h, int video_w, std::size_t ref_video_tokens) {
++                        int video_h, int video_w, std::size_t ref_video_tokens,
++                        std::span<const WindowCondition> selections) {
+   auto single = [&] {
+     Window w = build_window_span(0, total_video_t, total_audio_t, total_ref_audio_t,
+                                  total_audio_t, total_ref_audio_t, true, true);
+@@ -873,9 +926,21 @@ WindowPlan plan_windows(int total_video_t, int total_audio_t, int total_ref_audi
+ 
+   const int stride_t = choose_window_stride(win_t, window_overlap);
+   std::vector<int> starts;
+-  for (int s = 0; s + win_t < total_video_t; s += stride_t) starts.push_back(s);
+   const int last_s = total_video_t - win_t;
+-  if (starts.empty() || starts.back() != last_s) starts.push_back(last_s);
++  if (!selections.empty() && selections.front().start_frame >= 0) {
++    starts.reserve(selections.size());
++    for (const auto& beat : selections) {
++      if (beat.start_frame < 0 || beat.start_frame > 2878 || beat.start_frame % 17) fail("invalid window start_frame");
++      const int start = beat.start_frame / 17 * 5;
++      if (starts.empty() ? start != 0 : start <= starts.back() || start - starts.back() > win_t - 7)
++        fail("invalid window stride");
++      starts.push_back(start);
++    }
++    if (starts.back() != last_s) fail("window timeline misses the tail");
++  } else {
++    for (int s = 0; s < last_s; s += stride_t) starts.push_back(s);
++    starts.push_back(last_s);
++  }
+ 
+   const int win_audio = total_audio_t > 0 ? std::min(total_audio_t, window_audio_ticks(win_t)) : 0;
+   const int win_ref_audio = total_ref_audio_t > 0 ? std::min(total_ref_audio_t, window_audio_ticks(win_t)) : 0;
+@@ -952,7 +1017,7 @@ PromptBeats split_prompt_for_windows(std::string_view prompt, const WindowPlan&
+ 
+ WindowPackContext pack_windows(const Encoded& e, const h3_inputs& inputs, const PackSettings& settings,
+                                const WindowPlan& plan, bool is_window_rope_global,
+-                               std::span<const Prompt> window_prompts) {
++                               std::span<const Prompt> window_prompts, std::span<const WindowCondition> selections) {
+   const h3_inputs eff_inputs = inputs_with_keyframe_canvas(inputs, e);
+   const Geometry g = geometry(eff_inputs, effective_pack_settings(settings, e.refmods));
+   check_pieces(e, g, settings.audio_mode);
+@@ -964,6 +1029,8 @@ WindowPackContext pack_windows(const Encoded& e, const h3_inputs& inputs, const
+     fail("pack_windows: CFG (--cfg > 1.0) is not supported with windowed MultiDiffusion; use --cfg 1.0 or increase --window-frames");
+   if (plan.is_windowed() && settings.keyframe_until > 0.f && !e.keyframes.empty())
+     fail("pack_windows: --keyframe-until > 0 with keyframes is not supported with windowed MultiDiffusion; set --keyframe-until 0 or increase --window-frames");
++  if (!selections.empty() && selections.size() != window_prompts.size())
++    fail("window_plan needs one prompt and selection per window");
+   if (!window_prompts.empty() && window_prompts.size() != plan.windows.size())
+     fail("pack_windows: window_prompts size must match plan.windows size");
+ 
+@@ -1000,7 +1067,8 @@ WindowPackContext pack_windows(const Encoded& e, const h3_inputs& inputs, const
+   for (std::size_t wi = 0; wi < plan.windows.size(); ++wi) {
+     const Prompt& win_prompt = window_prompts.empty() ? e.prompt : window_prompts[wi];
+     PackedWindow pw = pack_single_window(shared, plan.windows[wi], win_prompt,
+-                                         plan.is_windowed(), is_window_rope_global, !window_prompts.empty());
++                                         plan.is_windowed(), is_window_rope_global, !window_prompts.empty(),
++                                         selections.empty() ? nullptr : &selections[wi]);
+     if (plan.is_windowed() && has_sparse_guide && !ctx.windows.empty() &&
+         (pw.cond_video.size() != ctx.windows.front().cond_video.size() ||
+          (window_prompts.empty() && pw.layout.rows != ctx.windows.front().layout.rows)))
+diff --git a/native/src/models/h3/pack.h b/native/src/models/h3/pack.h
+index a523336eb6ffd437cad15a291a855808b43c8f0a..5fc202ec698b394afd6a53f264b5308638924309 100644
+--- a/native/src/models/h3/pack.h
++++ b/native/src/models/h3/pack.h
+@@ -8,6 +8,14 @@
+ 
+ namespace h3::engine {
+ 
++void refine_latents(model::Request& r, std::vector<float> video, std::vector<float> scaled_audio);
++
++struct PrefixSpan { int video, audio; };
++PrefixSpan prefix_span(int history, int frames, int overlap);
++void pin_prefix(model::Request& r, PrefixSpan span, std::span<const float> video, std::span<const float> audio);
++
++struct WindowCondition;
++
+ struct Window {
+   int video_begin = 0;
+   int video_len = 0;
+@@ -32,6 +40,7 @@ struct WindowPlan {
+ };
+ 
+ struct PackedWindow {
++  std::vector<int> keyframe_indices;
+   layout::Layout layout;
+   std::vector<float> cond_video;
+   std::vector<float> cond_audio;
+@@ -59,7 +68,8 @@ std::vector<float> pyramid_weights(int len, bool is_first, bool is_last);
+ 
+ WindowPlan plan_windows(int total_video_t, int total_audio_t, int total_ref_audio_t,
+                         int window_frames, int window_overlap, std::size_t effective_vram_budget,
+-                        int video_h, int video_w, std::size_t ref_video_tokens = 0);
++                        int video_h, int video_w, std::size_t ref_video_tokens = 0,
++                        std::span<const WindowCondition> selections = {});
+ 
+ struct WindowPins {
+   model::PinSpan video;
+@@ -77,7 +87,8 @@ PromptBeats split_prompt_for_windows(std::string_view prompt, const WindowPlan&
+ 
+ WindowPackContext pack_windows(const Encoded& encoded, const h3_inputs& inputs, const PackSettings& settings,
+                                const WindowPlan& plan, bool is_window_rope_global,
+-                               std::span<const Prompt> window_prompts = {});
++                               std::span<const Prompt> window_prompts = {},
++                               std::span<const WindowCondition> selections = {});
+ 
+ layout::Layout build_uncond_layout(const layout::Layout& cond_layout, const Prompt& prompt_neg);
+ 
+diff --git a/native/src/models/h3/pipeline.cpp b/native/src/models/h3/pipeline.cpp
+index 205a42e58fe55137f09e5eda81e6d35f26073012..0dfa7f303963516537db09040389bdf8e455ca39 100644
+--- a/native/src/models/h3/pipeline.cpp
++++ b/native/src/models/h3/pipeline.cpp
+@@ -328,7 +328,65 @@ void check_inputs(const h3_inputs& in) {
+     throw std::runtime_error("inputs: cfg_scale must be finite and >= 0");
+ }
+ 
++void load_refine_input(model::Request& r, const Safetensors& file) {
++  expect_tensor(file, "video", Dtype::f32, {1, model::latent_channels, r.video_t, r.video_h, r.video_w});
++  std::vector<float> audio;
++  if (r.audio_t > 0) {
++    expect_tensor(file, "audio_scaled", Dtype::f32, {1, model::audio_in, model::audio_streams, r.audio_t});
++    expect_tensor(file, "audio_scale", Dtype::f32, {1});
++    if (read_as<float>(file, "audio_scale")[0] != r.audio_scale) throw std::runtime_error("refine: audio scale mismatch");
++    audio = read_as<float>(file, "audio_scaled");
++  } else if (file.has("audio_scaled")) {
++    throw std::runtime_error("refine: unexpected audio latent");
++  }
++  engine::refine_latents(r, read_as<float>(file, "video"), std::move(audio));
++}
++
++void apply_prefix(model::Request& r, const engine::LatentTask& task, int frames) {
++  const auto span = engine::prefix_span(task.history_frames, frames, task.prefix_frames);
++  const Safetensors file(task.prefix);
++  expect_tensor(file, "video", Dtype::f32, {1, model::latent_channels, span.video, r.video_h, r.video_w});
++  expect_tensor(file, "audio_scaled", Dtype::f32, {1, model::audio_in, model::audio_streams, span.audio});
++  expect_tensor(file, "audio_scale", Dtype::f32, {1});
++  if (read_as<float>(file, "audio_scale")[0] != r.audio_scale) throw std::runtime_error("prefix: audio scale mismatch");
++  engine::pin_prefix(r, span, read_as<float>(file, "video"), read_as<float>(file, "audio_scaled"));
++}
++
++void check_replay(const model::Request& r, const h3_inputs& in, int steps) {
++  if (r.video_w != in.width / 16 || r.video_h != in.height / 16 ||
++      r.video_t != in.frames / 17 * 5 + 2 || r.audio_t != (in.frames * 5 + 1) / 3 ||
++      r.layout.rows > 262144 || r.layout.segments.front().end > 32768 ||
++      r.layout_no_kf.rows || r.layout_uncond_no_kf.rows || int(r.sigmas.size()) != steps + 1 ||
++      r.sigmas.front() > 1.f || r.sigmas.back() != 0.f ||
++      !(r.shift_video > 0 && r.shift_video <= 100 && r.shift_audio > 0 && r.shift_audio <= 100 &&
++        r.audio_scale > 0 && r.audio_scale <= 100 && r.audio_scale == r.shift_video / r.shift_audio &&
++        r.visual_aug >= 0 && r.visual_aug <= 1 && r.audio_aug >= 0 && r.audio_aug <= 1))
++    throw std::runtime_error("packed request: incompatible geometry, schedule, layout or audio scale");
++  for (std::size_t i = 1; i < r.sigmas.size(); ++i)
++    if (!(r.sigmas[i - 1] > r.sigmas[i])) throw std::runtime_error("packed request: invalid sigmas");
++  const auto finite = [](const auto& data) {
++    for (auto x : data)
++      if (!std::isfinite(float(x))) throw std::runtime_error("packed request: nonfinite tensor");
++  };
++  finite(r.layout.positions);
++  finite(r.text);
++  for (const auto* v : {&r.video, &r.audio, &r.clean_video, &r.clean_audio, &r.noise_video, &r.noise_audio,
++                        &r.cond_video, &r.cond_audio}) finite(*v);
++  for (const auto* stack : {&r.step_noise_video, &r.step_noise_audio})
++    for (const auto& v : *stack) finite(v);
++  for (const auto* mask : {&r.mask_video, &r.mask_audio})
++    for (float x : *mask)
++      if (!(x >= 0 && x <= 1)) throw std::runtime_error("packed request: mask outside [0,1]");
++  for (std::size_t i = r.audio_t; i < r.mask_audio.size(); ++i)
++    if (r.mask_audio[i] != r.mask_audio[i % r.audio_t])
++      throw std::runtime_error("packed request: expected one mask value per audio tick");
++}
++
+ struct ProgressRelay {
++  const engine::LatentTask* task = nullptr;
++  void check_cancelled() const {
++    if (task && task->cancelled.load()) throw std::runtime_error("latent job cancelled");
++  }
+   h3_progress_fn fn = nullptr;
+   void* ctx = nullptr;
+   h3_progress_event base{};
+@@ -341,6 +399,7 @@ struct ProgressRelay {
+ };
+ 
+ struct RenderState {
++  std::unique_ptr<Safetensors> upload;
+   h3_inputs eff{};
+   std::vector<h3_video> eff_guides;
+   engine::PackSettings eff_pack;
+@@ -370,6 +429,7 @@ struct RenderState {
+ };
+ 
+ struct ConditioningResult {
++  std::vector<engine::Prompt> timeline;
+   const engine::Encoded* cached_encoded = nullptr;
+   std::optional<engine::Encoded> cfg_encoded;
+   std::optional<engine::GazeSet> gazes;
+@@ -380,6 +440,54 @@ struct ConditioningResult {
+   const engine::Encoded& source() const { return cfg_encoded ? *cfg_encoded : *cached_encoded; }
+ };
+ 
++void export_conditioning(const engine::Encoded& e, const engine::PackSettings& settings, engine::RenderResult& out) {
++  auto add = [&](std::string name, Dtype dtype, std::vector<std::int64_t> shape, const auto& values) {
++    const auto bytes = std::as_bytes(std::span(values));
++    out.conditioning.push_back({std::move(name), dtype, std::move(shape), {bytes.begin(), bytes.end()}});
++  };
++  const auto n = std::int64_t(e.prompt.tags.size());
++  add("text", Dtype::bf16, {1, n, model::text_dim}, e.prompt.states);
++  add("tags", Dtype::u8, {n}, e.prompt.tags);
++  add("augmentation", Dtype::f32, {2}, std::array{settings.visual_aug, settings.audio_aug});
++  auto sheet = [&](const engine::Sheet& ref, std::size_t i) {
++    add("ref_" + std::to_string(i), Dtype::f32, {1, model::latent_channels, 1, ref.h, ref.w}, ref.latent);
++  };
++  if (e.sheets.empty() && !e.sheet.latent.empty()) sheet(e.sheet, 0);
++  for (std::size_t i = 0; i < e.sheets.size(); ++i) sheet(e.sheets[i], i);
++}
++
++ConditioningResult import_conditioning(RenderState& s) {
++  const Safetensors& file = *s.upload;
++  const auto& shape = file.at("text").shape;
++  if (shape.size() != 3 || shape[1] < 1 || shape[1] > 32768) throw std::runtime_error("invalid H3 text length");
++  const auto rows = shape[1];
++  expect_tensor(file, "text", Dtype::bf16, {1, rows, model::text_dim});
++  const auto& tags = expect_tensor(file, "tags", Dtype::u8, {rows});
++  expect_tensor(file, "augmentation", Dtype::f32, {2});
++  const auto aug = read_as<float>(file, "augmentation");
++  if (!(aug[0] >= 0 && aug[0] <= 1 && aug[1] >= 0 && aug[1] <= 1)) throw std::runtime_error("invalid H3 augmentation");
++  s.eff_pack.visual_aug = aug[0];
++  s.eff_pack.audio_aug = aug[1];
++  ConditioningResult cond;
++  auto& encoded = cond.cfg_encoded.emplace();
++  encoded.prompt.states = read_as<__nv_bfloat16>(file, "text");
++  const auto* data = reinterpret_cast<const std::uint8_t*>(tags.data);
++  encoded.prompt.tags.assign(data, data + rows);
++  for (auto value : encoded.prompt.states)
++    if (!std::isfinite(float(value))) throw std::runtime_error("nonfinite H3 text state");
++  for (const auto& sheet : s.geometry.sheets) {
++    const int h = sheet.height / 16, w = sheet.width / 16;
++    const std::string key = "ref_" + std::to_string(encoded.sheets.size());
++    expect_tensor(file, key, Dtype::f32, {1, model::latent_channels, 1, h, w});
++    auto pixels = read_as<float>(file, key);
++    for (float value : pixels)
++      if (!std::isfinite(value)) throw std::runtime_error("nonfinite H3 reference");
++    encoded.sheets.push_back({std::move(pixels), h, w, {}});
++  }
++  if (file.has("ref_" + std::to_string(encoded.sheets.size()))) throw std::runtime_error("extra H3 reference");
++  return cond;
++}
++
+ void strip_audio(RenderState& s) {
+   s.eff.audio = nullptr, s.eff.audio_samples = s.eff.audio_rate = s.eff.audio_channels = 0;
+   if (s.eff.guide_count > 0 && s.eff.guides) {
+@@ -583,6 +691,7 @@ class H3Pipeline final : public engine::Pipeline {
+       model_.vram_budget = next.vram_budget_bytes;
+       if (is_reload) {
+         load_weights(stream, fn, ctx);
++        ++weight_loads_;
+       } else {
+         if (is_rebranch) {
+           const lora::Stack stack = lora::open(next_eff, model::linears(), model::lora_policy());
+@@ -627,6 +736,17 @@ class H3Pipeline final : public engine::Pipeline {
+   }
+ 
+   engine::RenderResult render(const h3_inputs& in, cudaStream_t stream, h3_progress_fn fn, void* ctx) override {
++    return render_impl(in, stream, fn, ctx, nullptr);
++  }
++
++  engine::RenderResult render_latent(const h3_inputs& in, cudaStream_t stream, h3_progress_fn fn, void* ctx,
++                                     const engine::LatentTask& task) override {
++    if (in.request || !options_.dwd_adapter.empty()) throw std::runtime_error("latent jobs require raw inputs and DWD off");
++    return render_impl(in, stream, fn, ctx, &task);
++  }
++
++  engine::RenderResult render_impl(const h3_inputs& in, cudaStream_t stream, h3_progress_fn fn, void* ctx,
++                                   const engine::LatentTask* task) {
+     if (!is_ready_)
+       throw std::runtime_error("the engine has no weights loaded: the last h3_set failed, set valid options again");
+     check_inputs(in);
+@@ -636,6 +756,12 @@ class H3Pipeline final : public engine::Pipeline {
+     RenderState s;
+     s.eff = in;
+     s.eff_pack = options_.pack;
++    s.relay.task = task;
++    s.relay.check_cancelled();
++    if (task && !task->sigmas.empty()) {
++      s.eff_pack.knots = task->sigmas;
++      s.eff_pack.denoise = 1.f;
++    }
+     s.eff_attn = effective_attention(options_);
+     if (s.eff.frames == 0 && (model_.weights.pdd_steps > 1 || !model_.weights.has_audio)) s.eff.frames = 1;
+     if (s.eff.cfg_scale <= 0.f && options_.cfg_scale > 0.f) s.eff.cfg_scale = options_.cfg_scale;
+@@ -661,11 +787,50 @@ class H3Pipeline final : public engine::Pipeline {
+     active_stream_ = stream;
+     ScopeGuard clear_stream{[&] { active_stream_ = nullptr; }};
+ 
+-    encode_and_pack(s, stream, out);
++    const bool refining = task && !task->input.empty();
++    if (refining) {
++      s.upload = std::make_unique<Safetensors>(task->input);
++      if (s.upload->has("text")) {
++        expect_tensor(*s.upload, "source_pixels", Dtype::f32, {1});
++        const float pixels = read_as<float>(*s.upload, "source_pixels")[0];
++        if (!(pixels >= 1024 && pixels <= 8192 * 8192)) throw std::runtime_error("invalid H3 source geometry");
++        s.eff_pack.sheet_megapixels = double(pixels) / (1024 * 1024);
++      }
++    }
++    if (task && !task->packed_request.empty()) {
++      s.request = engine::request::read(task->packed_request);
++      check_replay(s.request, in, task->packed_steps);
++      s.eff_pack.audio_mode = engine::AudioMode::generate;
++      out.window_spans.push_back({0, s.request.video_t, 0, s.request.audio_t});
++    } else {
++      encode_and_pack(s, stream, out);
++    }
++    s.relay.check_cancelled();
++    if (task) {
++      auto& base = s.wplan.is_windowed() ? s.wpacked.base_request : s.request;
++      if (refining) load_refine_input(base, *s.upload);
++      if (!task->prefix.empty()) {
++        if (s.wplan.is_windowed() || s.eff_pack.audio_mode != engine::AudioMode::generate)
++          throw std::runtime_error("prefix needs one physical window and generated audio; reduce size or duration");
++        apply_prefix(base, *task, in.frames);
++      }
++      out.applied_sigmas = base.sigmas;
++      for (const auto& w : s.wplan.windows) {
++        engine::RenderResult::WindowSpan span{w.video_begin, w.video_len, w.audio_begin, w.audio_len};
++        if (!task->window_plan.empty()) {
++          const auto& win = s.ctx_windows.at(out.window_spans.size());
++          span.text_rows = int(win.text.size() / model::text_dim);
++          span.image_rows = int(win.cond_video.size() / (model::latent_channels * model::patch * model::patch));
++          span.keyframe_indices = std::move(s.wpacked.windows[out.window_spans.size()].keyframe_indices);
++        }
++        out.window_spans.push_back(span);
++      }
++      s.upload.reset();
++    }
+     engine::Codecs::PrefetchGuard prep_guard;
+-    if (!in.request) {
++    if (!in.request && !refining) {
+       std::vector<engine::Stage> stages;
+-      if (s.request.dwd_adapter.empty() && options_.dwd_adapter.empty()) {
++      if (!task && s.request.dwd_adapter.empty() && options_.dwd_adapter.empty()) {
+         stages.push_back((s.request.video_t == 1 && !options_.image_vae.empty()) ? engine::Stage::image_dec
+                                                                                 : engine::Stage::video_dec);
+       }
+@@ -678,7 +843,21 @@ class H3Pipeline final : public engine::Pipeline {
+     }
+     model::Result dit_result = run_dit(s, in, stream, out);
+     engine::Decoded decoded;
+-    if (!in.request) decoded = decode_outputs(s, dit_result, stream, out);
++    s.relay.check_cancelled();
++    if (!in.request && !refining) decoded = decode_outputs(s, dit_result, stream, out);
++    if (task) {
++      if (!decoded.frames.empty() || !dit_result.dwd_frames.empty()) throw std::runtime_error("unexpected video decode");
++      decoded.frame_count = vae::Decoder::output_frames(s.request.video_t);
++      decoded.width = s.request.video_w * 16;
++      decoded.height = s.request.video_h * 16;
++      out.weight_loads = weight_loads_;
++      out.video_decodes = video_decodes_;
++      if (!refining) {
++        out.scaled_audio = std::move(dit_result.audio);
++        out.audio_t = s.request.audio_t;
++        out.audio_scale = s.request.audio_scale;
++      }
++    }
+ 
+     out.peak_bytes = std::max(s.dit_peak_bytes, model_.heap.mapped() + model_.branch_heap.mapped() + model_.arena.capacity());
+     if (model_.profile.residency == gpu::Residency::park) park_heaps(stream);
+@@ -1005,8 +1184,119 @@ class H3Pipeline final : public engine::Pipeline {
+                                 picture_label(), active_keyframes_);
+   }
+ 
++  void encode_anchors(RenderState& s, engine::Codecs& codecs, cudaStream_t stream, engine::Encoded& encoded,
++                      std::vector<engine::Picture>& bank, std::vector<engine::KeyframeInputs>& inputs) {
++    const auto& task = *s.relay.task;
++    const auto mark = Clock::now();
++    std::size_t bytes = 0;
++    bank.reserve(task.frame_files.size());
++    for (const auto& path : task.frame_files) {
++      s.relay.check_cancelled();
++      bytes += bank.emplace_back(engine::read_picture(path)).rgb.size();
++      if (bytes > (std::size_t(512) << 20)) throw std::runtime_error("decoded keyframes exceed 512 MiB");
++    }
++    auto local = s.geometry;
++    local.has_first_frame = true;
++    ensure_vram(stream, codecs.encode_scratch_bytes(local, false, false, false, false, true), std::size_t(512) << 20);
++    std::vector<bool> seen(local.frames);
++    for (std::size_t i = 0; i < task.window_plan.size(); ++i) {
++      const auto& beat = task.window_plan[i];
++      engine::KeyframeInputs fresh;
++      const auto bind = [&](engine::FrameAnchor a, h3_picture& image, h3_picture& pending) {
++        if (!a.picture) return;
++        const auto& pic = bank.at(a.picture - 1);
++        image = {pic.rgb.data(), pic.width, pic.height, 0.0};
++        if (!seen.at(a.frame)) pending = image;
++        seen[a.frame] = true;
++      };
++      bind(beat.first, inputs[i].first, fresh.first);
++      bind(beat.last, inputs[i].last, fresh.last);
++      if (fresh.empty()) continue;
++      s.relay.check_cancelled();
++      local.has_first_frame = fresh.has_first(), local.has_last_frame = fresh.has_last();
++      for (auto& kf : codecs.encode_keyframes(fresh, local, model_.arena, stream)) {
++        kf.frame_index = kf.frame_index == 0 ? beat.first.frame : beat.last.frame;
++        encoded.keyframes.push_back(std::move(kf));
++      }
++    }
++    std::ranges::sort(encoded.keyframes, {}, &engine::Keyframe::frame_index);
++    s.keyframe_ms = since_ms(mark);
++  }
++
++  ConditioningResult encode_timeline(RenderState& s, engine::Codecs& codecs, cudaStream_t stream,
++                                     engine::RenderResult& out) {
++    const auto& plan = s.relay.task->window_plan;
++    const auto& g = s.geometry;
++    if (!s.wplan.is_windowed() || plan.size() != s.wplan.windows.size())
++      throw std::runtime_error("window_plan expected " + std::to_string(s.wplan.windows.size()) + " entries");
++    if (g.guides.size() != std::size_t(plan.front().video) ||
++        (g.has_guides() && (g.has_any_audio() || g.guides.front().frames > engine::window_pixel_frames(s.wplan.window_t))))
++      throw std::runtime_error("window_plan video requires one silent first-window guide fitting the window");
++    if (g.has_keyframes() || g.is_remake || s.has_canvas || !s.refmod_blocks.empty() || s.eff.cfg_scale > 1.f)
++      throw std::runtime_error("window_plan excludes top-level keyframes, remake, canvas, refmods or CFG > 1");
++    const auto gallery = engine::input_sheets(s.eff);
++    for (const auto& beat : plan)
++      for (int id : beat.pictures)
++        if (id < 1 || std::size_t(id) > gallery.size())
++          throw std::runtime_error("window_plan picture index exceeds uploaded gallery");
++
++    ConditioningResult cond;
++    auto& encoded = cond.cfg_encoded.emplace();
++    const auto mark = Clock::now();
++    ensure_vram(stream, codecs.encode_scratch_bytes(g, false, !gallery.empty(), g.has_guides(), g.has_any_audio()),
++                std::size_t(512) << 20);
++    if (!gallery.empty()) encoded.sheets = codecs.encode_sheets(s.eff, g, model_.arena, stream);
++    s.sheet_ms = since_ms(mark);
++    cond.has_guide = g.has_guides();
++    if (cond.has_guide) encoded.guides = codecs.encode_guides(s.eff, g, model_.arena, stream);
++    s.guide_ms = since_ms(mark) - s.sheet_ms;
++    if (g.has_any_audio()) encoded.sound = codecs.encode_sound(s.eff, g, model_.arena, stream);
++    s.sound_ms = since_ms(mark) - s.sheet_ms - s.guide_ms;
++    std::vector<engine::Picture> bank;
++    std::vector<engine::KeyframeInputs> anchors(plan.size());
++    if (!s.relay.task->frame_files.empty()) encode_anchors(s, codecs, stream, encoded, bank, anchors);
++    const auto start = Clock::now();
++    cond.timeline.reserve(plan.size());
++    for (const auto& beat : plan) {
++      s.relay.check_cancelled();
++      auto local = g;
++      const auto& keys = anchors[cond.timeline.size()];
++      local.has_first_frame = keys.has_first(), local.has_last_frame = keys.has_last();
++      local.sheets.clear();
++      std::vector<h3_picture> pictures;
++      for (int id : beat.pictures) {
++        pictures.push_back(gallery[id - 1]);
++        local.sheets.push_back(g.sheets[id - 1]);
++      }
++      local.sheet_width = local.sheets.empty() ? 0 : local.sheets.front().width;
++      local.sheet_height = local.sheets.empty() ? 0 : local.sheets.front().height;
++      auto in = s.eff;
++      in.sheet = nullptr, in.sheet_width = in.sheet_height = 0;
++      in.sheets = pictures.data(), in.sheet_count = int(pictures.size());
++      if (!beat.video && g.has_guides()) {
++        local.guides.clear();
++        in.guides = nullptr, in.guide_count = 0;
++        in.guide = nullptr, in.guide_frames = in.guide_width = in.guide_height = 0;
++      }
++      in.prompt = beat.prompt.c_str();
++      ensure_vram(stream, std::max(std::size_t(2200) << 20, codecs.encode_scratch_bytes(local, true, false, false, false)),
++                  std::size_t(512) << 20);
++      cond.timeline.push_back(codecs.encode_prompt(in, local, model_.arena, stream, options_.is_cache, nullptr,
++                                                   false, picture_label(), keys.empty() ? nullptr : &keys));
++    }
++    encoded.prompt = cond.timeline.front();
++    s.prompt_ms = since_ms(start);
++    out.encode_ms = since_ms(mark);
++    if (s.relay.fn) {
++      s.relay.base.encode_ms = out.encode_ms;
++      s.relay.emit(H3_STAGE_ENCODE_DONE, out.encode_ms);
++    }
++    return cond;
++  }
++
+   ConditioningResult encode_conditioning(RenderState& s, engine::Codecs& codecs, cudaStream_t stream,
+                                          engine::RenderResult& out) {
++    if (s.relay.task && !s.relay.task->window_plan.empty()) return encode_timeline(s, codecs, stream, out);
+     ConditioningResult cond;
+     cond.has_guide = s.geometry.has_guides();
+     cond.is_pcrg = cond.has_guide && (options_.codec_opsd.mode == engine::RefTokensMode::pcrg);
+@@ -1120,8 +1410,13 @@ class H3Pipeline final : public engine::Pipeline {
+       return;
+     }
+ 
+-    const std::vector<engine::Prompt> win_prompts = encode_window_prompts(s, codecs, cond, stream, out);
+-    s.wpacked = engine::pack_windows(*src_encoded, s.eff, s.eff_pack, s.wplan, options_.is_window_rope_global, win_prompts);
++    if (cond.timeline.empty()) {
++      const auto prompts = encode_window_prompts(s, codecs, cond, stream, out);
++      s.wpacked = engine::pack_windows(*src_encoded, s.eff, s.eff_pack, s.wplan, options_.is_window_rope_global, prompts);
++    } else {
++      s.wpacked = engine::pack_windows(*src_encoded, s.eff, s.eff_pack, s.wplan, options_.is_window_rope_global,
++                                       cond.timeline, s.relay.task->window_plan);
++    }
+     s.wpacked.base_request.dwd_adapter = options_.dwd_adapter;
+     const int steps = std::max(1, int(s.wpacked.base_request.sigmas.size()) - 1);
+     s.window_schedule = engine::resolve_window_schedule(options_.window_blend, steps, cond.has_guide);
+@@ -1218,7 +1513,8 @@ class H3Pipeline final : public engine::Pipeline {
+     }
+ 
+     engine::Codecs& codecs = ensure_codecs();
+-    const bool need_video_enc = !s.geometry.sheets.empty() || s.geometry.has_guides() || s.geometry.has_keyframes() || s.has_canvas;
++    const bool need_video_enc = !s.geometry.sheets.empty() || s.geometry.has_guides() || s.geometry.has_keyframes() ||
++                                s.has_canvas || (s.relay.task && !s.relay.task->frame_files.empty());
+     const bool use_dwd = !options_.dwd_adapter.empty();
+     const bool need_image_dec = !use_dwd && s.geometry.video_t == 1 && !options_.image_vae.empty();
+     const bool need_audio = s.geometry.has_any_audio() ||
+@@ -1232,7 +1528,9 @@ class H3Pipeline final : public engine::Pipeline {
+     const std::size_t win_budget = s.geometry.guides.size() > 1 ? 0 : eff_budget_bytes;
+     s.wplan = engine::plan_windows(s.geometry.video_t, s.geometry.audio_t, s.geometry.total_ref_audio_t(),
+                                    options_.window_frames, options_.window_overlap, win_budget, s.geometry.height / 16,
+-                                   s.geometry.width / 16, ref_video_tokens);
++                                   s.geometry.width / 16, ref_video_tokens,
++                                   s.relay.task ? std::span<const engine::WindowCondition>(s.relay.task->window_plan)
++                                                : std::span<const engine::WindowCondition>{});
+     if (s.wplan.is_windowed() && !options_.dwd_adapter.empty())
+       throw std::runtime_error("sampler: render_windowed does not support --dwd-adapter; disable --dwd-adapter or increase --window-frames");
+ 
+@@ -1247,7 +1545,16 @@ class H3Pipeline final : public engine::Pipeline {
+                             text_encoder::is_nvfp4_precision(options_.text_precision);
+     const std::size_t enc_host_need_bytes = text_is_w4 ? (std::size_t(16) << 30) : (std::size_t(3) << 30);
+     if (host_ram_tight_for(enc_host_need_bytes)) release_dit_host_pins(stream);
+-    const ConditioningResult cond = encode_conditioning(s, codecs, stream, out);
++    const bool simple = (!s.relay.task || s.relay.task->window_plan.empty()) &&
++                        !s.geometry.has_keyframes() && !s.geometry.has_guides() && !s.eff.audio &&
++                        !s.has_canvas && !s.geometry.is_remake && s.refmod_blocks.empty() &&
++                        (!s.eff.prompt || std::string_view(s.eff.prompt).find('|') == std::string_view::npos);
++    out.reused_conditioning = s.upload && s.upload->has("text");
++    if (out.reused_conditioning && (!simple || s.eff.cfg_scale > 1.f))
++      throw std::runtime_error("external conditioning needs text or pictures only and CFG <= 1");
++    const ConditioningResult cond = out.reused_conditioning ? import_conditioning(s) : encode_conditioning(s, codecs, stream, out);
++    if (s.relay.task && !s.upload && simple && !cond.is_pcrg && !cond.gazes && cond.source().prompt.keep.empty())
++      export_conditioning(cond.source(), s.eff_pack, out);
+     encode_canvas_stage(s, codecs, stream, out);
+     pack_dit_request(s, codecs, cond, eff_budget_bytes, stream, out);
+   }
+@@ -1274,6 +1581,7 @@ class H3Pipeline final : public engine::Pipeline {
+       dit_progress.on_step_x0 = [](void* ctx, int step, int steps_, const float* denoised, bool is_device,
+                                    int vt, int vh, int vw, double step_ms, cudaStream_t st) {
+         auto* r = static_cast<ProgressRelay*>(ctx);
++        r->check_cancelled();
+         r->base.dit_ms = (r->base.dit_ms < 0.0 ? 0.0 : r->base.dit_ms) + step_ms;
+         h3_progress_event ev = r->base;
+         ev.stage = H3_STAGE_STEP_X0, ev.step = step, ev.steps = steps_, ev.video_t = vt, ev.video_h = vh, ev.video_w = vw;
+@@ -1306,7 +1614,7 @@ class H3Pipeline final : public engine::Pipeline {
+       if (win_attn.step_cache == plan::StepCache::reuse) win_attn.step_cache = plan::StepCache::off;
+     }
+     const std::size_t stage_bytes =
+-        (s.wplan.is_windowed() || in.request || !s.request.dwd_adapter.empty())
++        (s.relay.task || s.wplan.is_windowed() || in.request || !s.request.dwd_adapter.empty())
+             ? 0
+             : ensure_codecs().decode_scratch_bytes(s.request.video_t, s.request.video_h, s.request.video_w,
+                                                    s.request.audio_t, s.eff_pack.audio_mode);
+@@ -1343,7 +1651,7 @@ class H3Pipeline final : public engine::Pipeline {
+     engine::Codecs& codecs = ensure_codecs();
+     ScopeGuard finish_decode{[&] { codecs.finish_decode(); }};
+     const std::size_t decode_scratch =
+-        dit_res.dwd_frames.empty()
++        !s.relay.task && dit_res.dwd_frames.empty()
+             ? codecs.decode_scratch_bytes(s.request.video_t, s.request.video_h, s.request.video_w, s.request.audio_t,
+                                           s.eff_pack.audio_mode)
+             : ((s.eff_pack.audio_mode == engine::AudioMode::generate && s.request.audio_t > 0) ? (std::size_t(512) << 20)
+@@ -1353,13 +1661,15 @@ class H3Pipeline final : public engine::Pipeline {
+     release_dit_host_pins(stream);
+     if (s.relay.fn) {
+       s.relay.base.dit_ms = dit_res.refiner_ms + std::accumulate(dit_res.step_ms.begin(), dit_res.step_ms.end(), 0.0);
+-      s.relay.emit(H3_STAGE_DECODE_START);
++      if (!s.relay.task) s.relay.emit(H3_STAGE_DECODE_START);
+     }
+     const auto mark = Clock::now();
+     engine::Decoded decoded;
+     {
+-      perf::Range nvtx_vae("vae_decode");
+-      decoded = codecs.decode(dit_res, s.request, s.eff, s.geometry, model_.arena, stream, s.eff_pack.audio_mode);
++      perf::Range nvtx_vae(s.relay.task ? "audio_decode" : "vae_decode");
++      if (!s.relay.task) ++video_decodes_;
++      decoded = codecs.decode(dit_res, s.request, s.eff, s.geometry, model_.arena, stream, s.eff_pack.audio_mode,
++                              s.relay.task != nullptr);
+     }
+     if (s.has_canvas && !s.canvas_orig_mask.empty() && !decoded.frames.empty()) {
+       if (s.crop_plan.active) {
+@@ -1385,11 +1695,12 @@ class H3Pipeline final : public engine::Pipeline {
+           s.relay.base.decoded_w = decoded.width, s.relay.base.decoded_h = decoded.height;
+         }
+       }
+-      s.relay.emit(H3_STAGE_DECODE_DONE, out.decode_ms);
++      if (!s.relay.task) s.relay.emit(H3_STAGE_DECODE_DONE, out.decode_ms);
+     }
+     return decoded;
+   }
+ 
++  std::uint64_t weight_loads_ = 0, video_decodes_ = 0;
+   model::Options options_;
+   model::Model model_;
+   std::unique_ptr<engine::Codecs> codecs_;
+diff --git a/native/src/models/h3/request.cpp b/native/src/models/h3/request.cpp
+index 1cc9b7e58b76e2f2783db1d5c1b255e2a68a00d1..9fea5bc8f808dace4cedce035d8294c9dadb1310 100644
+--- a/native/src/models/h3/request.cpp
++++ b/native/src/models/h3/request.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <algorithm>
+ #include <cstring>
++#include <cmath>
+ #include <numeric>
+ #include <span>
+ #include <stdexcept>
+@@ -49,6 +50,9 @@ void validate(const Request& r) {
+   const auto check_layout = [&](const layout::Layout& lay, const char* label) {
+     if (lay.engine_row.size() != std::size_t(lay.rows) || lay.positions.size() != std::size_t(lay.rows) * 3)
+       fail(std::string(label) + ": engine_row and positions must have one entry per row (" + std::to_string(lay.rows) + ")");
++    const auto audio_rows = std::count_if(lay.segments.begin(), lay.segments.end(),
++                                          [](const auto& seg) { return seg.kind == Kind::audio; });
++    if (audio_rows != int(r.audio_t > 0)) fail("audio segment count does not match audio_t");
+     for (const auto& s : lay.segments) {
+       if (s.kind == Kind::video && (s.t != r.video_t || s.h * 2 != r.video_h || s.w * 2 != r.video_w))
+         fail(std::string(label) + ": video is " + std::to_string(r.video_t) + "x" + std::to_string(r.video_h) + "x" +
+@@ -128,9 +132,12 @@ class Reader {
+ 
+ std::vector<layout::Segment> read_segments(const Reader& in, const char* name = "segments") {
+   const auto table = in.take<std::int32_t>(name, Dtype::i32, {k_any, 6});
+-  if (table.empty()) in.fail(name, "is empty");
++  if (table.empty() || table.size() > 6 * 65536) in.fail(name, "invalid segment count");
+   std::vector<layout::Segment> segments;
+   for (std::size_t i = 0; i < table.size(); i += 6) {
++    if (table[i] < 0 || table[i + 1] <= table[i] || table[i + 1] > 4194304 ||
++        std::any_of(table.begin() + i + 3, table.begin() + i + 6, [](auto x) { return x < 0 || x > 65536; }))
++      in.fail(name, "invalid row or grid bounds");
+     if (table[i + 2] < 0 || table[i + 2] > int(Kind::video)) in.fail(name, "has the unknown kind " + std::to_string(table[i + 2]));
+     segments.push_back({table[i], table[i + 1], Kind(table[i + 2]), table[i + 3], table[i + 4], table[i + 5]});
+   }
+@@ -140,6 +147,7 @@ std::vector<layout::Segment> read_segments(const Reader& in, const char* name =
+ std::vector<std::vector<float>> read_step_noise(const Reader& in, const char* name, const Shape& latent) {
+   Shape expected = latent;
+   expected.insert(expected.begin(), k_any);
++  if (in.shape0(name) < 0 || in.shape0(name) > 10000) in.fail(name, "invalid noise count");
+   const auto stacked = in.take<float>(name, Dtype::f32, expected);
+   const std::size_t each = floats_of(latent);
+   if (each == 0) return std::vector<std::vector<float>>(std::size_t(in.shape0(name)));
+@@ -187,6 +195,8 @@ model::Request read(const std::filesystem::path& file) {
+   r.audio_t = in.scalar<std::int32_t>("audio_t", Dtype::i32);
+   if (std::min({r.video_t, r.video_h, r.video_w}) <= 0 || r.audio_t < 0) in.fail("video_t", "and video_h, video_w must be positive and audio_t non-negative");
+   r.audio_scale = in.scalar<float>("audio_scale", Dtype::f32);
++  if (std::max({r.video_t, r.video_h, r.video_w, r.audio_t}) > 65536)
++    in.fail("video_t", "latent grid too large");
+   const Shape video = video_shape(r), audio = audio_shape(r);
+   r.video = in.take<float>("video", Dtype::f32, video);
+   r.audio = in.take<float>("audio", Dtype::f32, audio);
+diff --git a/native/src/models/h3/stages.h b/native/src/models/h3/stages.h
+index e68313851d9cb20dd3cb614bf094e1d01ad44772..81388227afbf74240d8d7d1b9f4a77f77b38e95d 100644
+--- a/native/src/models/h3/stages.h
++++ b/native/src/models/h3/stages.h
+@@ -287,7 +287,7 @@ class Codecs {
+   std::size_t decode_scratch_bytes(int t, int h, int w, int audio_t = 0, AudioMode audio_mode = AudioMode::forced) const;
+   Decoded decode(const model::Result& result, const model::Request& request, const h3_inputs& inputs,
+                  const Geometry& geometry, Arena& arena, cudaStream_t stream,
+-                 AudioMode audio_mode = AudioMode::forced) const;
++                 AudioMode audio_mode = AudioMode::forced, bool audio_only = false) const;
+ 
+  private:
+   friend class PrefetchGuard;
+diff --git a/native/tests/cpu/engine_pack.cpp b/native/tests/cpu/engine_pack.cpp
+index f9f9d21c53b0ac02b1eb43c17c6f12f39a8eccd2..8b6e3d4d090c030798cd445048a61ff6392bbf8f 100644
+--- a/native/tests/cpu/engine_pack.cpp
++++ b/native/tests/cpu/engine_pack.cpp
+@@ -118,6 +118,36 @@ int main() {
+       engine::Encoded e_first = fl_base;
+       e_first.keyframes = {{0, z_first, 1, k_lh, k_lw}};
+       const model::Request r_first = engine::pack(e_first, fl_in, fl_s);
++      {
++        const auto plan = engine::plan_windows(37, 207, 0, 73, 22, 0, 64, 46, 0);
++        check::require(plan.windows.size() == 2 && plan.overlap_t == 7 && plan.stride_t == 15,
++                       "124f uses two overlapping 73f windows");
++        const auto& last = plan.windows.back();
++        check::require(last.video_begin == 15 && last.video_len == 22 &&
++                           last.audio_begin == 85 && last.audio_begin + last.audio_len == 207,
++                       "windowed AV tail alignment");
++        const auto short_plan = engine::plan_windows(22, 122, 0, 39, 17, 0, 64, 46, 0);
++        check::require(short_plan.windows.size() == 3 && short_plan.windows[1].video_begin == 5 &&
++                           short_plan.windows.back().video_begin == 10, "three-window temporal grid");
++      }
++      {
++        model::Request stage = r_first;
++        stage.sigmas = {0.25f, 0.f};
++        std::vector<float> video(r_first.video.size()), audio(r_first.audio.size(), -1.5f);
++        for (std::size_t i = 0; i < video.size(); ++i) video[i] = float(i % 4096) / 256.f;
++        engine::refine_latents(stage, video, audio);
++        check::require(stage.clean_video == video && stage.clean_audio == audio, "latent order and audio scale");
++        check::require(stage.mask_audio == std::vector<float>(audio.size(), 0.f), "audio must be frozen");
++        for (std::size_t i = 0; i < video.size(); ++i)
++          check::require(stage.video[i] == 0.25f * r_first.noise_video[i] + 0.75f * video[i], "refine video noise");
++        for (std::size_t i = 0; i < audio.size(); ++i)
++          check::require(stage.audio[i] == 0.25f * r_first.noise_audio[i] + 0.75f * audio[i], "refine audio noise");
++        video.pop_back();
++        check::require(!check::error_of([&] { engine::refine_latents(stage, video, audio); }).empty(), "short video");
++        video.push_back(NAN);
++        check::require(!check::error_of([&] { engine::refine_latents(stage, video, audio); }).empty(), "nonfinite video");
++        std::puts("native refine order, sigma and frozen audio ok");
++      }
+       check::require(r_first.layout.rows == 17948 && r_first.layout.segments.size() == 4, "first_only rows and segments");
+       check::require(r_first.layout.segments[1].kind == Kind::cond && r_first.layout.segments[1].begin == 40 &&
+                          r_first.layout.segments[1].end == 808 && r_first.layout.segments[2].kind == Kind::audio &&
+diff --git a/native/tests/cpu/engine_serve.cpp b/native/tests/cpu/engine_serve.cpp
+index 573e009dfd5c10136533a1feca1cbfa2273181fd..57da087ad6dcc878b9ad6483247eebf88ccb0a75 100644
+--- a/native/tests/cpu/engine_serve.cpp
++++ b/native/tests/cpu/engine_serve.cpp
+@@ -187,6 +187,80 @@ void test_openai_router() {
+   };
+ 
+   cli::ApiRouter router(std::move(backend));
++  {
++    const auto parse_latent = [](nlohmann::json params) {
++      params.update({{"prompt", "test"}, {"frames", 124}, {"width", 736}, {"height", 1024}, {"steps", 8}});
++      const auto req = make_req("POST", "/h3/generate",
++          "--test\r\nContent-Disposition: form-data; name=\"config\"\r\n\r\n" + params.dump() + "\r\n--test--\r\n",
++          "multipart/form-data; boundary=test");
++      cli::RenderJob job;
++      std::atomic<std::uint64_t> seq{0};
++      std::vector<fs::path> refs, tracked;
++      cli::detail::latent_fields(req, {}, seq, refs, tracked, job);
++      return job.options;
++    };
++    expect_err([&] { parse_latent({{"prefix_frames", 22}, {"history_frames", 107}}); },
++               "prefix", "missing prefix upload");
++    expect_err([&] { parse_latent({{"history_frames", 107}}); }, "prefix", "orphan history");
++    const auto planned = [&](nlohmann::json ids) {
++      const auto beat = nlohmann::json{{"prompt", "test"}, {"pictures", ids}};
++      return parse_latent({{"window_frames", 73}, {"window_overlap", 22}, {"window_plan", {beat, beat}}});
++    };
++    planned({2, 1});
++    planned(nlohmann::json::array());
++    expect_err([&] { planned({1, 1}); }, "picture", "duplicate picture");
++    expect_err([&] { planned({0}); }, "picture", "zero index");
++    expect_err([&] { planned({false}); }, "picture", "bool index");
++    planned({10, 17});
++    expect_err([&] { planned({1513}); }, "picture", "gallery limit");
++    expect_err([&] { planned({1,2,3,4,5,6,7,8,9,10}); }, "picture", "per-window limit");
++    auto first = nlohmann::json{{"prompt","a"}, {"pictures",{2}}, {"start_frame",0}, {"video",true}};
++    auto last = nlohmann::json{{"prompt","b"}, {"pictures",{10}}, {"start_frame",51}};
++    auto positioned = [&] { parse_latent({{"window_frames",73}, {"window_plan",{first,last}}}); };
++    positioned();
++    {
++      const auto anchor_plan = [&](int pos, int picture) {
++        auto beat = nlohmann::json{{"prompt","shot"}, {"pictures",nlohmann::json::array()},
++                                   {"first_frame",{{"picture",picture},{"frame",pos}}}};
++        auto tail = nlohmann::json{{"prompt","end"}, {"pictures",nlohmann::json::array()},
++                                   {"last_frame",{{"picture",2},{"frame",123}}}};
++        return cli::detail::parse_window_plan({beat, tail}, 73, 124);
++      };
++      const auto frames = anchor_plan(0,1);
++      check::require(frames[0].first.picture == 1 && frames[1].last.frame == 123, "opening and closing controls");
++      expect_err([&] { anchor_plan(-1,1); }, "keyframe", "negative position");
++      expect_err([&] { anchor_plan(124,1); }, "keyframe", "position past timeline");
++      expect_err([&] { anchor_plan(0,0); }, "keyframe", "zero gallery id");
++      expect_err([&] { anchor_plan(1,1); }, "keyframe", "unaligned first frame");
++    }
++    last["video"] = true;
++    expect_err(positioned, "video", "later video rejected");
++    last.erase("video");
++    for (int bad : {0, 17, 50, 68}) {
++      last["start_frame"] = bad;
++      expect_err(positioned, "start_frame", "invalid span");
++    }
++    last.erase("start_frame");
++    expect_err(positioned, "start_frame", "partial span list");
++    expect_err([&] { parse_latent({{"window_plan", nlohmann::json::array()}}); }, "window_plan", "empty plan");
++    const auto opts = parse_latent(nlohmann::json::parse(R"({"window_frames":73,"window_overlap":22,
++      "window_rope":"local","window_blend":"average","loras":[{"name":"x","weight":0.0000001},{"name":"y","weight":-0.75}]})"));
++    check::require(opts.size() == 2 && opts.front().starts_with("lora=x:") &&
++                       std::stof(opts.front().substr(7)) == 1e-7f && opts.back().starts_with("lora=y:-0.75:"),
++                   "ordered signed branch gains retain precision");
++    expect_err([&] { parse_latent({{"window_frames", 73}, {"window_overlap", 73}}); }, "overlap", "bad overlap");
++    expect_err([&] { parse_latent({{"window_rope", "bad"}}); }, "window_rope", "bad rope");
++    expect_err([&] { parse_latent({{"loras", {{{"name", "x"}, {"weight", true}}}}}); }, "LoRA", "bool gain");
++    const auto status = router.dispatch(make_req("GET", "/h3/status"));
++    check::require(status.status == 200 && nlohmann::json::parse(status.body).at("latent_protocol") == 1 &&
++                       nlohmann::json::parse(status.body).at("av_prefix") == 1 &&
++                       nlohmann::json::parse(status.body).at("packed_request") == 1,
++                   "native latent status");
++    const auto bad = router.dispatch(make_req("POST", "/h3/refine", R"({"prompt":"test","frames":73})"));
++    check::require(bad.status == 400, "refine requires uploaded tensors");
++    const auto path = router.dispatch(make_req("POST", "/h3/generate", R"({"prompt":"test","refs":["x.png"]})"));
++    check::require(path.status == 400, "latent API refuses server reference paths");
++  }
+ 
+   {
+     const cli::HttpResponse res = router.dispatch(make_req("GET", "/health"));
+diff --git a/native/tests/cpu/engine_window_plan.cpp b/native/tests/cpu/engine_window_plan.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..5479de3f9e276702aba2e45178eb5ef37d2e3c67
+--- /dev/null
++++ b/native/tests/cpu/engine_window_plan.cpp
+@@ -0,0 +1,134 @@
++#include "check.h"
++#include "engine/pipeline.h"
++#include "models/h3/pack.h"
++
++#include <algorithm>
++#include <cstdio>
++#include <vector>
++
++using namespace h3;
++
++static void check_prefix() {
++  model::Request r;
++  r.video_t = 32, r.video_h = 2, r.video_w = 2, r.audio_t = 178;
++  r.sigmas = {1.f, 0.f};
++  r.noise_video.assign(24 * 32 * 4, 1.f);
++  r.noise_audio.assign(64 * 178, 2.f);
++  r.clean_video.assign(r.noise_video.size(), 0.f);
++  r.clean_audio.assign(r.noise_audio.size(), 0.f);
++  std::vector<float> v(24 * 7 * 4), a(64 * 36);
++  for (int i = 0; i < int(v.size()); ++i) v[i] = float(i + 1);
++  for (int i = 0; i < int(a.size()); ++i) a[i] = float(-i - 1);
++  const auto span = engine::prefix_span(107, 107, 22);
++  check::require(span.video == 7 && span.audio == 36, "absolute audio rounding");
++  check::require(engine::prefix_span(124, 107, 22).audio == 37, "fractional audio phase");
++  engine::pin_prefix(r, span, v, a);
++  for (int i = 0; i < int(r.clean_video.size()); ++i) {
++    const int j = i % 128;
++    check::require(r.mask_video[i] == float(j >= 28) &&
++                   r.clean_video[i] == (j < 28 ? v[i / 128 * 28 + j] : 0.f), "video lane");
++  }
++  for (int i = 0; i < int(r.clean_audio.size()); ++i) {
++    const int j = i % 178;
++    check::require(r.mask_audio[i] == float(j >= 36) &&
++                   r.clean_audio[i] == (j < 36 ? a[i / 178 * 36 + j] : 0.f), "audio lane");
++  }
++  r.sigmas.front() = 0.25f;
++  std::fill(r.mask_audio.begin(), r.mask_audio.end(), 0.f);
++  r.mask_video.clear();
++  engine::pin_prefix(r, span, v, a);
++  check::require(r.mask_audio.back() == 0.f && r.video.front() == 1.f &&
++                 r.audio.front() == -0.25f, "refine keeps frozen audio and re-noises prefix");
++  check::require(!check::error_of([&] { engine::prefix_span(107, 107, 107); }).empty(), "empty suffix");
++  std::puts("independent AV prefix ok");
++}
++
++int main() {
++  return check::run("engine_window_plan", [] {
++    check_prefix();
++    const std::uint8_t rgb[3]{};
++    h3_picture pics[] = {{rgb, 736, 480, 0.0}, {rgb, 480, 736, 0.0}};
++    h3_inputs in{};
++    in.width = 736, in.height = 1024, in.frames = 175, in.seed = 1494;
++    in.prompt = "window plan oracle";
++    in.sheets = pics, in.sheet_count = 2;
++    engine::PackSettings settings;
++    settings.knots = {1.f, 0.8f, 0.4f, 0.f};
++    settings.audio_mode = engine::AudioMode::generate;
++    settings.visual_aug = 1.f;
++    const auto geom = engine::geometry(in, settings);
++    const auto wp3 = engine::plan_windows(geom.video_t, geom.audio_t, 0, 73, 22, 0, in.height / 16, in.width / 16);
++    check::require(wp3.windows.size() == 3, "expected three windows");
++    std::vector<engine::WindowCondition> cuts{{"a", {}, 0}, {"b", {}, 17}, {"c", {}, 51}, {"d", {}, 102}};
++    const auto positioned = engine::plan_windows(geom.video_t, geom.audio_t, 0, 73, 22, 0, 64, 46, 0, cuts);
++    const auto pins = engine::plan_window_pins(positioned, {8, 0});
++    const auto& v = positioned.windows;
++    check::require(v.size() == 4 && v[1].video_begin == 5 && v[2].video_begin == 15 &&
++                       v[1].audio_begin == 28 && v[2].audio_begin == 85 &&
++                       v.back().audio_begin + v.back().audio_len == geom.audio_t &&
++                       pins[1].video.len() == 17 && pins[2].video.len() == 12 && pins[3].video.len() == 7,
++                   "uneven hops preserve pin spans and global audio time");
++    engine::Encoded gallery;
++    gallery.prompt.tags.assign(40, 1);
++    gallery.prompt.states.resize(40 * model::text_dim);
++    for (const auto& g : geom.sheets) {
++      const int h = g.height / 16, w = g.width / 16;
++      gallery.sheets.push_back({std::vector<float>(std::size_t(24) * h * w, float(gallery.sheets.size() + 1)), h, w, {}});
++    }
++    std::vector<engine::WindowCondition> spec{{"both", {2, 1}}, {"second", {2}}, {"none", {}}};
++    std::vector<engine::Prompt> texts(3, gallery.prompt);
++    texts[2].tags.resize(124, 1);
++    texts[2].states.resize(124 * model::text_dim);
++    const auto packed = engine::pack_windows(gallery, in, settings, wp3, false, texts, spec);
++    {
++      auto plain = in;
++      plain.sheets = nullptr, plain.sheet_count = 0;
++      engine::Encoded keyed;
++      keyed.prompt = gallery.prompt;
++      const auto pixels = std::size_t(24) * (in.height / 16) * (in.width / 16);
++      for (int pos : {0, 51, 72, 174})
++        keyed.keyframes.push_back({pos, std::vector<float>(pixels, float(pos + 1)), 1, in.height / 16, in.width / 16});
++      const auto spans = engine::pack_windows(keyed, plain, settings, wp3, false, texts);
++      const auto& parts = spans.windows;
++      check::require(parts[0].keyframe_indices == std::vector<int>{0,51,72} &&
++                     parts[1].keyframe_indices == std::vector<int>{51,72} &&
++                     parts[2].keyframe_indices == std::vector<int>{174}, "global anchors in all covering windows");
++      check::require(parts[0].cond_video.size() == 3 * pixels && parts[1].cond_video.size() == 2 * pixels &&
++                     parts[2].cond_video.size() == pixels && parts[2].cond_video.front() == 175.f &&
++                     std::equal(parts[1].cond_video.begin(), parts[1].cond_video.end(), parts[0].cond_video.begin() + pixels),
++                     "overlap carries identical conditioning rows");
++    }
++    const auto& both = packed.windows[0].cond_video;
++    const auto& one = packed.windows[1].cond_video;
++    check::require(one.size() == gallery.sheets[1].latent.size() &&
++                       both.size() == one.size() + gallery.sheets[0].latent.size() &&
++                       std::equal(one.begin(), one.end(), both.begin()) && both.front() == 2.f && both.back() == 1.f,
++                   "ordered picture subset and exact pixels");
++    check::require(packed.windows[2].cond_video.empty() && packed.windows[2].text.size() == 124 * model::text_dim,
++                   "empty picture subset with longer text");
++    std::vector<model::ContextWindow> windows;
++    for (std::size_t i = 0; i < wp3.windows.size(); ++i) {
++      const auto& w = wp3.windows[i];
++      const auto& p = packed.windows[i];
++      windows.push_back({p.layout, p.cond_video, p.cond_audio, w.video_begin, w.video_len, w.audio_begin, w.audio_len,
++                         w.video_weights, w.audio_weights, p.text, {}, {}});
++    }
++    const auto capacity = model::make_window_request(packed.base_request, windows, 0);
++    check::require(capacity.layout.rows == windows[0].layout.rows && capacity.min_text_rows == 124 &&
++                       capacity.cond_video.size() == both.size(), "allocate text independently from the largest gallery");
++    h3_video clip{rgb, 73, 736, 480, 24.f, 0.1, nullptr, 0, 0, 0};
++    in.guides = &clip, in.guide_count = 1;
++    const auto gg = engine::geometry(in, settings).guides.front();
++    const int h = gg.height / 16, w = gg.width / 16, t = engine::latent_frames(gg.frames);
++    gallery.guides.push_back({std::vector<float>(std::size_t(24) * h * w * t, 3.f), t, h, w, {}, {}});
++    spec[0].video = true;
++    const auto guided = engine::pack_windows(gallery, in, settings, wp3, false, texts, spec);
++    check::require(guided.windows[0].cond_video.size() == both.size() + gallery.guides[0].latent.size() &&
++                       guided.windows[1].cond_video == one && guided.windows[2].cond_video.empty(),
++                   "first-only video, no leaked guide in subsequent windows");
++    spec[1].pictures = {3};
++    check::require(check::error_of([&] { (void)engine::pack_windows(gallery, in, settings, wp3, false, texts, spec); })
++                       .find("picture") != std::string::npos, "missing picture rejected");
++    std::printf("window plan: reordered gallery, one picture, none, out of range ok\n");
++  });
++}
+diff --git a/native/third_party/cutlass/include/cute/stride.hpp b/native/third_party/cutlass/include/cute/stride.hpp
+index 1e4a871a1e8f0df96bc6c1be50ff8b566e10b905..300351d02b4680f80dab8ffb0b6b8b4fc0ca3719 100644
+--- a/native/third_party/cutlass/include/cute/stride.hpp
++++ b/native/third_party/cutlass/include/cute/stride.hpp
+@@ -296,7 +296,7 @@ compact(Shape   const& shape,
+ {
+   if constexpr (is_tuple<Shape>::value) { // Shape::tuple Current::int
+     using Lambda = CompactLambda<Major>;                  // Append or Prepend
+-    using Seq    = typename Lambda::template seq<Shape>;  // Seq or RSeq
++    using Seq    = typename Lambda::template compact_seq<Shape>;  // Seq or RSeq
+     return cute::detail::fold(shape, cute::make_tuple(cute::make_tuple(), current), Lambda{}, Seq{});
+   } else {                                // Shape::int Current::int
+     if constexpr (is_constant<1, Shape>::value) {
+@@ -321,7 +321,7 @@ struct CompactLambda<LayoutLeft>
+   }
+ 
+   template <class Shape>
+-  using seq = tuple_seq<Shape>;                                                     // Seq
++  using compact_seq = tuple_seq<Shape>;                                                     // Seq
+ };
+ 
+ // For GCC8.5 -- Specialization LayoutRight
+@@ -336,7 +336,7 @@ struct CompactLambda<LayoutRight>
+   }
+ 
+   template <class Shape>
+-  using seq = tuple_rseq<Shape>;                                                     // RSeq
++  using compact_seq = tuple_rseq<Shape>;                                                     // RSeq
+ };
+ 
+ } // end namespace detail
