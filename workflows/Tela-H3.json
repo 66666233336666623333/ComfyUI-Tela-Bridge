@@ -1,0 +1,776 @@
+{
+  "id": "bbc18805-d4e1-4685-a46f-286b180ca67b",
+  "revision": 0,
+  "last_node_id": 20,
+  "last_link_id": 41,
+  "nodes": [
+    {
+      "id": 2,
+      "type": "TelaBridgeConfigure",
+      "pos": [
+        25,
+        64
+      ],
+      "size": [
+        425,
+        195
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "server",
+          "type": "TELA_BRIDGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "model_info",
+          "type": "TELA_MODEL_INFO",
+          "links": [
+            39
+          ],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeConfigure"
+      },
+      "title": "01   Tela 模型选择 · Ref2VA / FL2VA",
+      "widgets_values": [
+        "http://127.0.0.1:8765",
+        "minimax-h3-ref2va-nvfp4.safetensors",
+        1800,
+        ""
+      ],
+      "color": "#204462",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 3,
+      "type": "TelaBridgeLoRAStack",
+      "title": "02   LoRA 堆叠 · 首槽加速 / 其余风格",
+      "pos": [
+        25,
+        300
+      ],
+      "size": [
+        425,
+        365
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "server",
+          "type": "TELA_BRIDGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "server",
+          "type": "TELA_BRIDGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeLoRAStack"
+      },
+      "widgets_values": [
+        true,
+        "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        1.0,
+        false,
+        "None",
+        1.0,
+        false,
+        "None",
+        1.0,
+        false,
+        "None",
+        1.0
+      ],
+      "color": "#244852",
+      "bgcolor": "#172b32"
+    },
+    {
+      "id": 4,
+      "type": "TelaBridgeStoryGenerate",
+      "pos": [
+        1385,
+        65
+      ],
+      "size": [
+        435,
+        365
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "server",
+          "type": "TELA_BRIDGE",
+          "link": 2
+        },
+        {
+          "name": "story",
+          "type": "TELA_STORY",
+          "link": 37
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "LATENT",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": [
+            41
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "context",
+          "type": "TELA_H3_CONTEXT",
+          "links": [
+            7
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "audio_latent",
+          "type": "LATENT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeStoryGenerate"
+      },
+      "title": "04   Tela 一采 · 视频与音频",
+      "widgets_values": [
+        "Tela · 736×1024 · 23:32",
+        1494,
+        "fixed",
+        8,
+        1.0,
+        "lcm",
+        "generate"
+      ],
+      "color": "#19514e",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 5,
+      "type": "TelaBridgeUpscale",
+      "pos": [
+        1930,
+        85
+      ],
+      "size": [
+        393,
+        375
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "尺寸与模型",
+          "type": "STRING",
+          "links": [
+            34
+          ],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeUpscale"
+      },
+      "title": "05   H3 Latent 放大 · 2D / 3D",
+      "widgets_values": [
+        true,
+        1.5,
+        "自动",
+        "自动",
+        true,
+        1,
+        32,
+        true,
+        "cuda",
+        "bf16"
+      ],
+      "color": "#47436b",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 6,
+      "type": "TelaBridgeRefine",
+      "pos": [
+        1930,
+        540
+      ],
+      "size": [
+        380,
+        337
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 6
+        },
+        {
+          "name": "context",
+          "type": "TELA_H3_CONTEXT",
+          "link": 7
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": null
+        },
+        {
+          "name": "lora_config",
+          "type": "TELA_BRIDGE",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "LATENT",
+          "links": [
+            8
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeRefine"
+      },
+      "title": "06   Tela 精修 · 二采",
+      "widgets_values": [
+        1494,
+        "fixed",
+        3,
+        1.0,
+        "euler",
+        0.25
+      ],
+      "color": "#47436b",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 7,
+      "type": "VAELoader",
+      "pos": [
+        2385,
+        85
+      ],
+      "size": [
+        350,
+        92
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            9
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "title": "07   H3 视频 VAE",
+      "widgets_values": [
+        "minimax_h3_video_vae_fp16.safetensors"
+      ],
+      "color": "#624052",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 8,
+      "type": "VAEDecode",
+      "pos": [
+        2385,
+        261
+      ],
+      "size": [
+        350,
+        92
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 8
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            40
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "title": "08   最终解码",
+      "widgets_values": [],
+      "color": "#624052",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 9,
+      "type": "CreateVideo",
+      "pos": [
+        2385,
+        495
+      ],
+      "size": [
+        350,
+        230
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 40
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 41
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            12
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "title": "09   合成音画 · 24 fps",
+      "widgets_values": [
+        24.0,
+        "auto",
+        "sRGB",
+        "auto",
+        "none"
+      ],
+      "color": "#624052",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 10,
+      "type": "SaveVideo",
+      "pos": [
+        2825,
+        65
+      ],
+      "size": [
+        390,
+        790
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 12
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "title": "10   保存视频",
+      "widgets_values": [
+        "video/Tela-H3",
+        "mp4",
+        "h264",
+        "auto"
+      ],
+      "color": "#624052",
+      "bgcolor": "#18242c"
+    },
+    {
+      "id": 14,
+      "type": "PreviewAny",
+      "title": "实际排期 · 每段与原生窗重叠",
+      "pos": [
+        25,
+        745
+      ],
+      "size": [
+        425,
+        350
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 30
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "color": "#21514c",
+      "bgcolor": "#172b32"
+    },
+    {
+      "id": 16,
+      "type": "PreviewAny",
+      "title": "放大结果 · 实际尺寸与所用模型",
+      "pos": [
+        1930,
+        950
+      ],
+      "size": [
+        393,
+        185
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 34
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "color": "#21514c",
+      "bgcolor": "#172b32"
+    },
+    {
+      "id": 19,
+      "type": "TelaBridgeTimeline",
+      "title": "03   分段时间轴 · 多参 / 首尾帧",
+      "pos": [
+        505,
+        68
+      ],
+      "size": [
+        760,
+        1100
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model_info",
+          "type": "TELA_MODEL_INFO",
+          "link": 39
+        }
+      ],
+      "outputs": [
+        {
+          "name": "story",
+          "type": "TELA_STORY",
+          "links": [
+            37
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "时间明细",
+          "type": "STRING",
+          "links": [
+            30
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "选图明细",
+          "type": "STRING",
+          "links": [
+            38
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TelaBridgeTimeline"
+      },
+      "widgets_values": [
+        "{\"version\":1,\"window_blend\":\"pin\",\"window_rope\":\"local\",\"count\":2,\"common_prompt\":\"同一位红衣女子坐在米兰露天咖啡馆的白色大理石桌旁。金色侧光，背景行人虚化，机位和视线方向保持一致。延续街道与杯碟的环境声。\",\"scenes\":[{\"prompt\":\"<Picture 1> 中的女子右手端起白色咖啡杯，缓慢举至唇边。镜头轻轻靠近，停在她刚要抿一口的瞬间。\",\"images\":[\"TelaBridge/dama_4mp_milan_cafe.png\",\"TelaBridge/dama_sheet_final.png\"],\"first_frame\":\"TelaBridge/dama_4mp_milan_cafe.png\"},{\"prompt\":\"<Picture 1> 中的女子仍握着唇边的杯子。她抿一小口，放回桌上，抬眼望向镜头。瓷杯落在杯托上，发出一声轻响。\",\"images\":[\"TelaBridge/dama_4mp_milan_cafe.png\"],\"last_frame\":\"TelaBridge/dama_4mp_milan_cafe.png\"}],\"media_mode\":\"files\",\"segment_frames\":107,\"overlap_frames\":22,\"control_mode\":\"references\"}"
+      ],
+      "color": "#285750",
+      "bgcolor": "#172b32"
+    },
+    {
+      "id": 20,
+      "type": "PreviewAny",
+      "title": "各段实际参考素材",
+      "pos": [
+        1385,
+        530
+      ],
+      "size": [
+        435,
+        370
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 38
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": [],
+      "color": "#285750",
+      "bgcolor": "#172b32"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "TELA_BRIDGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      0,
+      "TELA_BRIDGE"
+    ],
+    [
+      5,
+      4,
+      0,
+      5,
+      0,
+      "LATENT"
+    ],
+    [
+      6,
+      5,
+      0,
+      6,
+      0,
+      "LATENT"
+    ],
+    [
+      7,
+      4,
+      2,
+      6,
+      1,
+      "TELA_H3_CONTEXT"
+    ],
+    [
+      8,
+      6,
+      0,
+      8,
+      0,
+      "LATENT"
+    ],
+    [
+      9,
+      7,
+      0,
+      8,
+      1,
+      "VAE"
+    ],
+    [
+      12,
+      9,
+      0,
+      10,
+      0,
+      "VIDEO"
+    ],
+    [
+      30,
+      19,
+      1,
+      14,
+      0,
+      "STRING"
+    ],
+    [
+      34,
+      5,
+      1,
+      16,
+      0,
+      "STRING"
+    ],
+    [
+      37,
+      19,
+      0,
+      4,
+      1,
+      "TELA_STORY"
+    ],
+    [
+      38,
+      19,
+      2,
+      20,
+      0,
+      "STRING"
+    ],
+    [
+      39,
+      2,
+      1,
+      19,
+      0,
+      "TELA_MODEL_INFO"
+    ],
+    [
+      40,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      41,
+      4,
+      1,
+      9,
+      1,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.76,
+      "offset": [
+        45,
+        38
+      ]
+    }
+  },
+  "version": 0.4
+}

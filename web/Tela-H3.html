@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela H3 ｜ 分段工作流操作手册</title>
+<style>
+:root{--ink:#142e33;--sub:#51666b;--line:#d5e1df;--accent:#066c64;--soft:#e9f5f1;--paper:#fcfdfa;--nav:#103237;--mint:#80e2bf}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}aside{position:fixed;inset:0 auto 0 0;background:var(--nav);color:white;width:254px;padding:32px 21px;overflow:auto}aside b{display:block;font:700 25px/1.3 "Segoe UI",sans-serif;letter-spacing:.4px}aside small,.cap{font-size:12px;font-weight:700;letter-spacing:1.25px}aside small{color:var(--mint)}aside nav{margin-top:24px}aside a{display:block;padding:7px 10px;margin-bottom:3px;border-left:2px solid transparent;text-decoration:none;color:#d8eae6;font-size:14px;line-height:1.5}[hidden]{display:none!important}aside a:hover,aside a.active{color:white;background:#1c494b;border-left-color:var(--mint)}aside p{color:#afc9c5;font-size:12px}main{margin-left:254px;padding:44px clamp(22px,5vw,96px) 105px}header,section,footer{max-width:1100px;margin-inline:auto}header{padding:28px 32px;border:1px solid var(--line);border-top:5px solid var(--accent);background:linear-gradient(115deg,#fff,#e6f4ee);border-radius:6px}header .cap,.calc .cap{color:var(--accent)}h1{font-size:clamp(28px,3vw,43px);letter-spacing:-1px;margin:8px 0;line-height:1.35}h2{font-size:25px;line-height:1.45;letter-spacing:-.3px;margin:42px 0 15px;border-top:1px solid var(--line);padding-top:25px}h3{font-size:19px;margin:28px 0 10px}p{margin:11px 0}strong{color:#093c3e}a{color:var(--accent);text-underline-offset:3px}button,select,input{font:inherit}button{color:white;background:#10665d;border:0;cursor:pointer;padding:7px 16px;border-radius:5px}header button{margin-right:10px}#find{width:100%;border:1px solid #57807e;background:#20464a;color:white;border-radius:5px;padding:8px 10px;font-size:14px;margin-top:20px}#find::placeholder{color:#bad3cf}ol,ul{padding-left:24px}li{margin:6px 0}li::marker{color:var(--accent);font-weight:bold}.scroll{overflow:auto;background:white;border:1px solid var(--line);border-radius:7px;margin:16px 0 20px}table{font-size:14.6px;border-collapse:collapse;width:100%;line-height:1.67}th,td{padding:11px 13px;border-bottom:1px solid #dfe8e5;text-align:left;vertical-align:top}th{background:#e3f0eb;color:#154143}td:first-child{font-weight:600;color:#154143;min-width:126px;width:22%}td:nth-child(2){min-width:118px}tr:last-child td{border-bottom:none}tr:nth-child(even){background:#f7faf8}tbody tr:hover{background:#eaf7f3}code{font: .92em/1.6 Consolas,"Microsoft YaHei UI",monospace;background:#eaf2f1;color:#104b4d;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere}pre{background:#113438;color:#e5fbef;padding:18px;border-radius:7px;white-space:pre-wrap}pre code{background:none;color:inherit}blockquote{background:#f8f1e3;padding:7px 20px;border-left:4px solid #b27a27;margin:20px 0}blockquote p{font-size:15px}.flow{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:18px 0}.flow a{background:#e2f2eb;border:1px solid #bdddd3;font-size:14px;font-weight:600;text-decoration:none;border-radius:5px;padding:5px 9px}.calc{background:#f1f8f4;border:1px solid #bfdbd1;border-radius:10px;padding:20px;margin:20px 0}.controls{display:flex;flex-wrap:wrap;gap:10px}.controls label{display:flex;flex-direction:column;font-size:14px;font-weight:600;flex:1 1 165px}.controls input,.controls select{background:white;border-radius:4px;border:1px solid #b5cbc4;padding:7px;color:var(--ink);min-width:0;width:100%}output{font-size:22px;font-weight:700;color:var(--accent);display:block;margin:12px 0}.muted,footer{color:var(--sub);font-size:14px}.track{height:25px;position:relative;margin-bottom:4px;background:#dcebe4;border-radius:3px}.bar{position:absolute;white-space:nowrap;background:#137569;color:white;height:100%;border-radius:3px;overflow:hidden;padding-left:6px;font:13px/25px Consolas,monospace}.track:nth-child(even) .bar{background:#2e5970}#chart{margin-bottom:10px}#no{color:#ffd8a7}footer{margin-top:40px;border-top:1px solid var(--line);padding-top:15px}
+@media(max-width:970px){aside{position:static;width:100%;padding:18px 20px}aside nav{display:flex;flex-wrap:wrap;margin-top:10px}aside a{font-size:13px;padding:5px;border:0}aside p{display:none}main{margin:0;padding:20px 16px 64px}header{padding:20px}table{min-width:670px}h2{font-size:22px}}
+@media print{@page{size:A4;margin:14mm}aside,button,.controls,header a{display:none}main{padding:0;margin:0}section[hidden]{display:block!important}header{padding:0;background:none;border:0}h2,h3{break-after:avoid}h2{font-size:18px;margin:16px 0 7px;padding-top:10px}h3{font-size:15px}body{font-size:11px;background:white}table{min-width:0;font-size:10px}td,th{padding:5px}td:first-child,td:nth-child(2){min-width:0}tr,blockquote,.calc{break-inside:avoid}.scroll{overflow:visible}a{color:inherit}*{print-color-adjust:exact}}
+</style></head><body>
+<aside><b>Tela H3</b><small>COMFYUI · 操作手册</small><input id="find" type="search" placeholder="查找参数或关键词" aria-label="筛选章节"><div id="no" role="status"></div><nav><a href="#start">先跑通一条片子</a>
+<a href="#model">01　Tela 模型选择</a>
+<a href="#stack">02　LoRA 堆叠</a>
+<a href="#timeline">03　时间轴与重叠</a>
+<a href="#media">03A　素材槽与分段提示词</a>
+<a href="#enhance">03B　提示词增强与 Agent</a>
+<a href="#sample">04　Tela 一采</a>
+<a href="#scale">05　H3 Latent 放大</a>
+<a href="#refine">06　Tela 精修</a>
+<a href="#export">07–10　解码、合成与保存</a>
+<a href="#utilities">保留的三个辅助节点</a>
+<a href="#checks">排错与实测记录</a></nav><p>2026.12.09　·　Windows x64<br>RTX 5090 D　·　Tela 0.5.1<br>本页可离线阅读，表格可横向滑动。</p></aside>
+<main><header><div class="cap">COMFYUI / TELA BRIDGE　　01 — 10</div><h1>H3 分段视频工作流</h1><p>选择素材，安排每一段的动作与时间，在同一张画布完成生成、放大、精修和输出。</p><p><button onclick="window.print()">打印 / 存为 PDF</button><a href="http://127.0.0.1:8188">打开副机 ComfyUI ↗</a></p></header>
+<section id="start"><h2>先跑通一条片子</h2>
+<p><strong>打开 ComfyUI → 工作流 → Tela Bridge → Tela-H3。</strong> 第一次打开新版时按 Ctrl+F5。仅有一份画布。默认给出两段咖啡馆示例，素材来自本机 input/TelaBridge。换自己的素材时也请修改公共词和两段正文，别只换缩略图。</p>
+<div class="flow"><a href="#model">01 模型</a><span>→</span><a href="#stack">02 LoRA</a><span>＋</span><a href="#timeline">03 分段与选图</a><span>→</span><a href="#sample">04 一采</a><span>→</span><a href="#scale">05 放大</a><span>→</span><a href="#refine">06 精修</a><span>→</span><a href="#export">07–10 输出</a></div>
+
+<ol>
+<li>先选模式。多张人物图、场景图、动作视频或外部声音选 <strong>Ref2VA</strong>。指定开头或结尾的画面选 <strong>FL2VA</strong>。两者都能纯文字生成，需取消各段全部已启用素材并清理正文里的引用。</li>
+<li>在 03 选段号，逐段检查素材勾选、编号、时长和动作。查看左下「实际排期」与一采下方「各段实际参考素材」。编辑器内秒数实时更新，三个预览框只在相应节点实际执行后更新。</li>
+<li>首次沿用 736×1024、3D 1.5 倍、精修 3 步与 0.25。点击 ComfyUI 运行，最终文件在 <code>Comfyui/output/video/Tela-H3_*.mp4</code>。先看脸、手、接缝和声音，再改一个参数对比。两处种子保持 fixed。</li>
+<li>要做单段就把段数设为 1，重叠停用。要加时长就增加段或选更长档。所有分段共享同一 DiT、LoRA、分辨率、一采和二采参数，只有提示词、选图、首尾帧、段长和边界重叠可分段改变。</li>
+</ol>
+<blockquote>
+<p>本手册按这台副机的部署和代码编写。表中的「工作流值」是保存的出厂设置，「建议」是调试起点，效果随模型、素材与种子而变。Tela 在副机负责采样，浏览器所在主机无需加载权重。改模型或 LoRA 会产生重新准备开销，同一服务实例不代表文本编码器、全部权重始终驻留。</p>
+</blockquote>
+<h3>选哪一种组合</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>任务</th>
+<th>01 选模型</th>
+<th>02 首槽和 04 一采</th>
+<th>03 素材</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>多人、造型、环境、视频动作</td>
+<td><code>minimax-h3-ref2va-nvfp4.safetensors</code></td>
+<td>Ref2V Turbo 8 步，lcm，CFG 1</td>
+<td>多参选通。每段重选有效槽</td>
+</tr>
+<tr>
+<td>指定起落画面、循环</td>
+<td><code>minimax-h3-fl2va-nvfp4.safetensors</code></td>
+<td>FL2V Turbo 4 步，lcm，CFG 1</td>
+<td>首尾帧。需要整片首尾时只填第一段首图和末段尾图</td>
+</tr>
+<tr>
+<td>对照 FL2VA 量化</td>
+<td><code>minimax_h3_fl2va_pruned_int8_convrot.safetensors</code></td>
+<td>同一 FL2V Turbo、同种子</td>
+<td>沿用相同引导图；INT8 权重更大，效果需比较</td>
+</tr>
+<tr>
+<td>对照 Ref2VA 量化</td>
+<td><code>minimax-h3-ref2va-int4.safetensors</code></td>
+<td>同一 Ref2V Turbo 起步</td>
+<td>比对速度和细节，不能据位数保证画质</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>模式联动范围</strong>　明确在两个系列间切换时，FL2VA 锁定首尾帧，切回 Ref2VA 恢复多参。切换时素材列表分别保存，公共和本段提示词共用，检查标记有无失效。在原图的一层 LoRA 堆叠中，只有首槽开启、文件和步数仍为上一系列的标准配对、一采为 lcm 且目标权重在列表里，才自动换首槽文件和一采步数。首槽权重、额外槽、CFG、音频及自定义设置不会代调。首次载入、default、未知文件名、额外串联和直接 API 提交请手动核对。选择 FL2VA 前将 forced 改为 generate。Ref2VA 可选首尾帧实验模式，画面引导力度未获官方同等保证。</p>
+</section>
+<section id="model"><h2>01　Tela 模型选择</h2>
+<p><strong>TelaBridgeConfigure · 图中 ID 2</strong>　每次配置读取服务状态和模型目录。本地额外读取 safetensors 头，识别 H3 投影形状、量化标记和缩放布局，避免把通用 ComfyUI NVFP4 当成 Tela 版。这里只传递配置，真正加载发生在采样请求中。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>端口 / 设置</th>
+<th>类型和用法</th>
+<th>工作流值、建议与改变后的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>server_url</td>
+<td>STRING，副机上运行的 ComfyUI 用它访问 Tela</td>
+<td><code>http://127.0.0.1:8765</code>。同机保持不动；异机填写受信任服务地址，素材和 Latent 走网络。不要填 ComfyUI 的 8188</td>
+</tr>
+<tr>
+<td>model</td>
+<td>下拉，DiT 文件名。default 解析为服务启动模型</td>
+<td>选明确的 Ref2VA NVFP4 或 FL2VA NVFP4，影响条件类型、显存和画质。下拉依据本机与 Tela 的 diffusion_models，服务还要能列出该模型</td>
+</tr>
+<tr>
+<td>timeout_s</td>
+<td>INT，30–86400 秒，按单次 Tela 任务计</td>
+<td>1800。长片排队或编码久可增至 3600；不提高画质。提交、轮询、取回还各有网络超时</td>
+</tr>
+<tr>
+<td>remote_model</td>
+<td>高级 STRING，非空时优先于 model</td>
+<td>本机留空。只填写远端列出的准确文件名。旧值未清空会让下拉看似失效</td>
+</tr>
+<tr>
+<td>server →</td>
+<td>TELA_BRIDGE，URL、模型、超时、初始空 LoRA 栈</td>
+<td>接 02 的 server。没有视频数据。复用同一服务，避免双实例占卡</td>
+</tr>
+<tr>
+<td>model_info →</td>
+<td>TELA_MODEL_INFO，解析后的模型名</td>
+<td>必接 03。前端据文件名联动，后端检查时间轴与一采是否同模型，错接会中止</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="stack"><h2>02　LoRA 堆叠</h2>
+<p><strong>TelaBridgeLoRAStack · ID 3</strong>　输入 <code>server</code>，输出同类型 TELA_BRIDGE（默认显示类型名）。按 1→4 的顺序把启用项追加到配置，原配置不变。主线接 04 的 server。需要更多槽时可把同类节点串联，所有节点合计最多 16 条。第二个堆叠节点自带的加速槽也要检查，避免重复。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>控件</th>
+<th>工作流值和操作</th>
+<th>改变后的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>enabled_1 · name_1 · weight_1</td>
+<td>开，<code>minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors</code>，1.0</td>
+<td>决定低步数采样适配。FL2VA 配 <code>minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors</code>。关闭后不要期待同样的 4/8 步效果</td>
+</tr>
+<tr>
+<td>enabled_2 · name_2 · weight_2</td>
+<td>关，预选 <code>MMH3-RealismSlider-V1.safetensors</code>，1.0</td>
+<td>默认不参与。测试写实风格先从较小正权重如 0.3 做同种子对照。强度过高可能改变肤质、身份和光影</td>
+</tr>
+<tr>
+<td>enabled_3 · name_3 · weight_3</td>
+<td>关，None，1.0</td>
+<td>可添加与当前家族兼容的动作或风格 LoRA。先单独测，再与前两槽叠加</td>
+</tr>
+<tr>
+<td>enabled_4 · name_4 · weight_4</td>
+<td>关，None，1.0</td>
+<td>同上。多项可能相互竞争，增加加载和显存开销。关掉该槽可独立排查</td>
+</tr>
+</tbody>
+</table></div>
+<p>每槽的 <code>enabled</code> 是布尔值，关闭时不提交。<code>name</code> 只能选服务能找到的文件名，开启后不能是 None 或绝对路径。<code>weight</code> 是 −10 到 10 的浮点数，面板步进 0.05。负数反向施加增量，极端值容易破坏画面；数值 0 仍会提交该项，彻底停用请关开关。插件会拒绝文件名明显跨系列的 LoRA，名称检查无法保证任意第三方权重兼容。精修默认沿用一采的整个栈。</p>
+</section>
+<section id="timeline"><h2>03　时间轴与重叠</h2>
+<p><strong>TelaBridgeTimeline · ID 19</strong>　输入 <code>model_info</code> 来自 01。隐藏 STRING <code>timeline_data</code> 保存版本、默认参数、场景数组和素材相对路径。编辑器是这个字符串的可视化界面，刷新时会从工作流恢复。后端校验档位、排期、素材路径、时长与提示词，再生成请求和各窗条件。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输出</th>
+<th>接到哪里</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>story · TELA_STORY</td>
+<td>04.story</td>
+<td>排期、逐窗提示词、选中素材、模型名与首尾帧标志。不含生成结果</td>
+</tr>
+<tr>
+<td>时间明细 · STRING</td>
+<td>ID 14 PreviewAny.source</td>
+<td>查看每段范围、总帧、实际新增时间、推理窗及重叠，判断为何不是整数秒</td>
+</tr>
+<tr>
+<td>选图明细 · STRING</td>
+<td>ID 20 PreviewAny.source</td>
+<td>查看各段的有效槽→窗内图号、实际文件名，或首尾帧从 0 起的绝对位置。编号错先看这里</td>
+</tr>
+</tbody>
+</table></div>
+<h3>时间怎么算</h3>
+<p><strong>总帧数 = 第 1 段帧数 + 后续各段（段长 − 与上段重叠）的总和。</strong> 一帧占 1/24 秒，重叠已经包含在段长中。段长和重叠同为 17n+5，所以每次新增是 17 的整数倍。画面不会为了凑整数秒而裁掉末帧。</p>
+<div class="calc"><div class="cap">等长分段计算器 · 只在本页计算</div><div class="controls"><label>段数<input id="num" type="number" min="1" max="168" value="2"></label><label>单段<select id="len"></select></label><label>与上段重叠<select id="over"></select></label></div><output id="total" aria-live="polite"></output><div id="chart"></div><div class="muted" id="explain"></div></div>
+
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>设置</th>
+<th>合法值与建议</th>
+<th>对成片的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>段数 count</td>
+<td>1–168，模板 2，实际还受 2878 帧、168 个原生窗和资源限制</td>
+<td>增加时先恢复收起的草稿，再新建空段。减小只收起末段，保存仍包含其内容。空段必须填词</td>
+</tr>
+<tr>
+<td>默认段长 segment_frames</td>
+<td>107、124、141、158、175、192、209、226、243、260、277、294、311、328、345 帧</td>
+<td>从 4.458 到 14.375 秒，模板 107。要接近 5 秒可选 124 即 5.167 秒。长段容纳更多动作，也更占显存</td>
+</tr>
+<tr>
+<td>默认重叠 overlap_frames</td>
+<td>22、39、56…每次加 17，最多默认段长减 17。模板 22 即 0.917 秒</td>
+<td>增加重叠会减少新画面、加强历史约束，可能造成重复动作。39 帧是 1.625 秒，56 帧是 2.333 秒，没有正好 2 秒的档</td>
+</tr>
+<tr>
+<td>本段时长 frames</td>
+<td>默认沿用，或独立选同一组 15 档</td>
+<td>不同段长限 pin。把长动作安排在较长段；第一段决定整个任务的物理窗宽</td>
+</tr>
+<tr>
+<td>与上段重叠 overlap_frames</td>
+<td>首段禁用。22 至两段中较短者减 17，步长 17</td>
+<td>单独改一处边界会平移所有后续起点。界面会提示自动降低不合规的值，Agent 提交越界值会被拒绝</td>
+</tr>
+<tr>
+<td>位置编码 window_rope</td>
+<td>local 默认，各窗局部时间坐标；global 使用整片位置</td>
+<td>局部模式先做基线。全局模式改变跨窗时间位置，长片的动作节奏和稳定性可能变化；不会增加帧数</td>
+</tr>
+</tbody>
+</table></div>
+<h3>接续方式 window_blend</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>实现</th>
+<th>何时尝试</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pin 固定尾段</td>
+<td>逐窗采样，把上窗重叠的干净历史作为固定条件，再生成新区域</td>
+<td>建议默认，尤其人物连续、口型和不同段长。后段新动作从重叠之后展开。没有把最终解码视频复制回去</td>
+</tr>
+<tr>
+<td>average 融合</td>
+<td>同一步中对重叠窗的预测作加权融合</td>
+<td>等长、相近动作可试。边界更柔和，提示冲突时可能出现双影或身份混合</td>
+</tr>
+<tr>
+<td>warmup 预热</td>
+<td>前几步顺序传递历史，之后联合融合</td>
+<td>等长片想兼顾衔接与自由度可试。少步 Turbo 留给后续融合的步数有限</td>
+</tr>
+<tr>
+<td>auto 自动</td>
+<td>Tela 根据是否有引导视频等条件选择，通常无视频用 pin，有视频引导用 average</td>
+<td>等长、不确定时可试。它不会理解剧情、分配句子或自动选参考</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>例一</strong>　107 帧 × 2，重叠 22 帧，第一段覆盖 0–106，下一段覆盖 85–191，其中 85–106 共有 22 帧。全片 192 帧，8.000 秒。第二段新增 85 帧，约 3.542 秒。若改为重叠 39 帧，成片变成 175 帧，约 7.292 秒。</p>
+<h3>逐段音视频接续 · D2-C</h3>
+<p>01 选 Ref2VA。03 在「原生分窗多参」下拉框选择<strong>逐段音视频接续</strong>，04 选择 generate。每段点「管理参考」可独立勾选最多 9 张图片、1 路视频和 1 路音频。视频仅取画面，声音单独上传，两者可以同时启用。各段用自己的 &lt;Picture 1&gt;、&lt;Video 1&gt; 和 &lt;Audio 1&gt;。视频与音频各 2–15 秒，视频不超过本段时长。视频最好覆盖含重叠的整个分段。首尾帧模式仍独立使用。</p>
+<p>独立模式固定 pin / local。以两段各 107 帧、重叠 22 帧为例，第二段从全片第 85 帧开始，前 22 帧属于第一段，新增动作从第 107 帧开始，合计 192 帧。每段一采直接锁定前段音视频尾部，05 放大整条视频 Latent，06 分段精修时再锁定上段高清尾部。声音沿用一采并精确去重。重叠区的数值锁定不能保证人物、运镜或音色自然过渡。每段须能装入单个推理窗，如显存不足请缩短或降档。</p>
+<p><strong>原生分窗示例</strong>　首段 107，第二段 124，重叠 39。时间轴按新增 85 帧排期；Tela 使用固定 107 帧窗，实际物理重叠为 22 帧。新增超过首窗宽减 22 时，会拆为多个相同提示词的底层窗口。要让逻辑段严格对应一个推理窗，优先等长。单段不强制固定窗口，Tela 可按资源自动分窗。</p>
+<h3>段落操作</h3>
+<p>编号、上一段、下一段只切换编辑焦点。<strong>＋ 段</strong> 在末尾展开一段。<strong>复制本段</strong> 插在当前段后，时长、素材开关与文字都复制。逐段接续会复制该段的音视频，原生分窗不复制首段视频。<strong>前移 / 后移</strong> 连同素材和时长移动，原生分窗移动首段视频前需要先清空该槽。<strong>删除本段</strong> 真正删去当前记录，后面的段落前移，图片文件保留；只剩一段时禁用。误删可在下一次修改前点 <strong>撤销删除</strong>。改变顺序后重查重叠和承接动作。</p>
+</section>
+<section id="media"><h2>03A　素材槽与分段提示词</h2>
+<p><strong>多参选通和首尾帧是整条时间轴的两种模式。</strong> 每段独立选素材，切换模式会保留另一组槽，但只发送当前模式启用的素材。公共提示词会加在每段正文前，中间隔空行。每段都要有自己的正文。不要用 <code>||</code> 分隔，不要只写「同上」或把所有情节写在公共栏。模型没有自动给句子分配时间的步骤。</p>
+<h3>把一场戏放进三个正文框</h3>
+<p><strong>公共提示词</strong>　米兰咖啡馆，暖光从左侧照入，镜头始终在桌子同一侧，远处有低缓的街声。敲门和对白只在各自发生的段落写一次。</p>
+<div class="scroll"><table>
+<thead><tr><th>段长与重叠</th><th>全片新增帧（不含右端）</th><th>当前段正文的写法</th></tr></thead>
+<tbody>
+<tr><td>第 1 段　141 帧</td><td>[0,141)　0–5.875 秒</td><td>她右手举杯。右侧传来两声轻敲，视线先移向右侧，杯沿停在唇下。</td></tr>
+<tr><td>第 2 段　124 帧，重叠 39 帧</td><td>[141,226)　5.875–9.417 秒</td><td>杯沿仍在唇下。她望着右侧，轻吸一口气，低声说「你还是来了。」随后闭唇，杯子仍未放下。</td></tr>
+<tr><td>第 3 段　107 帧，重叠 22 帧</td><td>[226,311)　9.417–12.958 秒</td><td>她仍望向右侧，手腕放松，杯底碰到杯托发出一声轻响。手指留在杯柄上，静候回应。</td></tr>
+</tbody></table></div>
+<p>第 2 段从第 102 帧起，与上段共用 39 帧，新对白排在第 141 帧之后。使用 Agent 时，先用 <code>plan</code> 排期，再用 <code>check</code> 核对正文和素材。可选的 <code>--cues</code> 在本地核对事件范围，不会强制模型按指定帧发声。详见<a href="../skills/tela-h3/references/direction.md">分段导演指南</a>与<a href="../skills/tela-h3/references/drama.json">含选图的完整示例</a>。</p>
+<h3>选择、停用与继承</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>实际行为</th>
+<th>建议和风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>管理参考 / 管理首尾帧</td>
+<td>打开当前段的逐槽编辑器，支持已有文件、上传、更换、勾选、清空</td>
+<td>先切换到目标段。多张图可批量加入空槽。关闭编辑器后看主面板缩略条确认</td>
+</tr>
+<tr>
+<td>素材类型、素材库、刷新、上传素材</td>
+<td>按模式选择图片、本段视频和音频、首尾帧，或原生分窗的首段视频和全片音频。刷新重新扫描 input；上传放进副机 input/TelaBridge/Uploads</td>
+<td>选择素材后通常自动启用。用本地磁盘文件时需上传，另一台电脑上的盘符路径不能直接作为节点值</td>
+</tr>
+<tr>
+<td>复选框、全选、全不选</td>
+<td>复选框决定是否参与推理。逐段接续同时切换本段图片、视频和声音。原生分窗切换图片与首段视频，首尾帧模式切换两张帧图</td>
+<td>原生分窗的全片音频单独管理。未勾选文件不会上传给 Tela，但工作流仍含路径</td>
+</tr>
+<tr>
+<td>×、取消选图</td>
+<td>× 清空该槽，后面槽号不移动；取消选图只停用当前图片，帧图模式停用帧图</td>
+<td>不删除磁盘素材。改完核对提示词，残留图号会导致校验失败</td>
+</tr>
+<tr>
+<td>沿用上段选图</td>
+<td>复制上段的图片路径与开关，之后独立修改</td>
+<td>不继承视频、不等于帧过渡。外观应持续时在每段都保留对应人物槽</td>
+</tr>
+<tr>
+<td>沿用上段尾帧</td>
+<td>把上一段启用的尾图复制到当前首图</td>
+<td>使用的是上传的引导图，未从生成视频抽帧。两张图若在重叠的不同位置重复约束，可能造成停顿或回摆</td>
+</tr>
+</tbody>
+</table></div>
+<h3>多参选通 · Ref2VA</h3>
+<ul>
+<li><strong>图片</strong>　每段最多 9 个固定槽。支持 PNG、JPG/JPEG、WebP、BMP 静态图。文件不能在同一段重复占槽，其他段可复用。选择图 3、图 7 时就写 <code>&lt;Picture 3&gt;</code>、<code>&lt;Picture 7&gt;</code>。提交时按已启用槽升序重编号为窗内图 1、图 2；跨段相同文件去重。不要自行把图 7 改成图 2。</li>
+<li><strong>原生分窗的视频</strong>　只有第一段可放 1 路 MP4、MOV、MKV 或 WebM，2–15 秒，按 24 fps 换算后不能超过首窗。只保留画面流，写 <code>&lt;Video 1&gt;</code>，说明借用动作、景别或轨迹。后段不引用视频；相邻重叠仍受它影响。视频的原声不会自动成为 <code>&lt;Audio 1&gt;</code>。</li>
+<li><strong>原生分窗的音频</strong>　独立全片音频 1 路，WAV、FLAC、MP3、M4A、OGG，2–15 秒。与首段启用的视频互斥。需要文字指向音轨时使用 <code>&lt;Audio 1&gt;</code>。音轨关闭后删除相应标记。要保留输入声音请选择 04 的 forced；长片多出的时间不会自动配出新的对白。</li>
+<li><strong>总量</strong>　上传单次表单上限 512 MiB，包含二采 Latent、配置和引用文件，Bridge 预留 64 KiB。静态图 RGB 解码合计另限 512 MiB。多段可使用不同图库，真正的上限还受系统内存、显存和时长制约。</li>
+</ul>
+<h3>首尾帧 · FL2VA 或 Ref2VA 实验模式</h3>
+<p>每段首槽 <code>first_frame</code>、尾槽 <code>last_frame</code> 独立设置。都空为文字，只有首图为起始引导，只有尾图为目标画面，两张都有为两端引导。编号按启用顺序，<strong>仅尾图时也写 <code>&lt;Picture 1&gt;</code></strong>；两张都有才把尾图叫 <code>&lt;Picture 2&gt;</code>。不接受常规多参、视频或参考音频，使用 generate。首图按画幅缩放，尾图居中裁切，最好事先选择接近成片比例的素材。</p>
+<p>每段首帧落在 start，尾帧落在 end−1。重叠 22 帧的示例中，第二段首帧是 85，早于第一段尾帧 106。重叠内的引导会送到覆盖该位置的窗口；pin 模式的后窗不能随意重画已固定的历史。要让动作自然衔接，先只给整片两端，必要时再加一个中间引导点。帧图提供条件，模型不会保证输出像素与输入完全相同。</p>
+<h3>同一动作怎样分两段</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>可直接参考的写法</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>公共提示词</td>
+<td>同一位红衣女子坐在露天咖啡馆，金色侧光，杯碟在右手边。延续街道环境声。</td>
+<td>锁定身份、道具位置、光线、声音。各段槽不同时不在公共栏引用图号</td>
+</tr>
+<tr>
+<td>第一段，107 帧</td>
+<td><code>&lt;Picture 3&gt;</code> 确定人物外观，沿用 <code>&lt;Picture 7&gt;</code> 的咖啡桌。她右手端杯，镜头缓慢靠近，结束时杯沿刚到唇边。</td>
+<td>一段一个明确动作，指定结束状态，启用图 3 与图 7</td>
+</tr>
+<tr>
+<td>第二段，新增 85 帧</td>
+<td>保持 <code>&lt;Picture 1&gt;</code> 中的女子和桌面。杯沿仍在唇边。她抿一口，轻放回杯托，传来瓷器轻响。</td>
+<td>以本段的图 1 为准。先承接姿态，再在约 3.54 秒内完成新动作</td>
+</tr>
+</tbody>
+</table></div>
+<p>复杂的多参任务可按当前 Tela CLI 的建议，把每段正文组织为 <code>subject_definitions</code>（谁来自哪张图）、<code>summary</code>（这段发生什么）、<code>retention_analysis</code>（保留和借用哪些属性）、<code>detailed_description</code>（按顺序描述画面）、<code>overall_soundscape</code>（环境与对白）、<code>non_diegetic_music</code>（配乐）。这些是正文小标题，不能替代素材开关。<code>&lt;Subject 1&gt;</code> 是自己定义的角色编号，与图片槽无关。公共词和正文合计每段不超过 65,536 个 UTF-8 字节，逻辑段正文总计不超过 1 MiB，公共词按使用次数计入。</p>
+</section>
+<section id="enhance"><h2>03B　提示词增强与 Agent</h2>
+<p>增强在浏览器端主动触发，运行视频不会自动调用。选择模式，点 ⚙，再点「增强本段」。系统发送公共设定、当前段原文、单段时长、新增时长和指令。编辑草稿后点「采用本段」才写回。原文变化、切段、素材标记变化或返回思考标签时会拦截。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>控件 / 参数</th>
+<th>做什么</th>
+<th>建议与实际影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>关闭 / 本地 LLM / 外部 API</td>
+<td>关闭时不改正文；本地走 ComfyUI 独立队列；外部由浏览器请求 Chat Completions</td>
+<td>默认关闭。先写清动作和素材编号再增强。模型不能看到实际图片或其他段的完整正文</td>
+</tr>
+<tr>
+<td>⚙ → 提示词增强设置 → LLM 改写指令</td>
+<td>本地拼在原文之前，外部作为 system 消息。保存设置后写入此浏览器和站点的 localStorage</td>
+<td>可写「保留原对白和参考标记，只补充本段动作的起止状态」。恢复默认后要保存，取消会放弃修改。不要把密钥写进指令</td>
+</tr>
+<tr>
+<td>本地模型 clip、类型 type</td>
+<td>从 text_encoders 选择支持生成的权重，经 CLIPLoader 加载</td>
+<td>本机从 qwen3.5_9b_bf16.safetensors 和 stable_diffusion 类型试起。普通 CLIP 只能编码，不能代替生成模型</td>
+</tr>
+<tr>
+<td>运行设备 device</td>
+<td>default 由 ComfyUI 分配，cpu 用处理器</td>
+<td>默认优先。CPU 可减少 GPU 竞争，但耗时和内存压力会增加。TextGenerateV2 设为 512 长度、sampling_mode off、thinking false，采用默认对话模板</td>
+</tr>
+<tr>
+<td>服务地址 url、模型 ID model、API Key key</td>
+<td>HTTPS 基址或完整 /chat/completions，非流式，密钥非空才发 Bearer</td>
+<td>例如 <code>https://example.com/v1</code>，需填写真实模型名。禁止 URL 携带凭据、查询参数或片段。只有浏览器所在机器的回环地址允许 HTTP。服务需支持 CORS</td>
+</tr>
+<tr>
+<td>保存设置、停止等待、取消、采用本段</td>
+<td>连接信息与模型设置只在当前页面内存；本地最长等待 10 分钟，外部 90 秒</td>
+<td>停止等待不撤销已入队的本地任务。取消不写回，采用前逐项核对 Picture、Subject、Video、Audio。外部发送文字可能涉及隐私和费用</td>
+</tr>
+<tr>
+<td>Agent #编号 / 暂停 / 恢复</td>
+<td>打开时间轴后自动连接。主机和副机的 Agent 都能免密读写所有分段及收起的草稿。点击按钮暂停，再点恢复</td>
+<td>在任一台机器上通过副机 ComfyUI 地址执行 Agent 命令。多个画布时用显示的编号选择目标。断线会自动重连，连接变化后重新读取版本。不会自动保存或执行视频</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Agent 可修改的边界</strong>　当前接口可调段数、默认档、逐段时长与重叠、接续方式、位置编码、公共词、逐段提示词和素材。模型、LoRA 和采样器仍在各自节点设置。任何能连接副机 ComfyUI 端口的设备都可用程序读写已连接的时间轴，并查看 input 文件名。请仅在可信网络使用，避免公网映射。完整操作规范随 <a href="../skills/tela-h3/SKILL.md">本地技能</a> 提供。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>路由，统一前缀 <code>/tela_bridge/timeline</code></th>
+<th>请求与返回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET /files</td>
+<td>返回 image、video、audio 文件列表，路径相对 ComfyUI/input</td>
+</tr>
+<tr>
+<td>POST /preview</td>
+<td>传 count、segment_frames、overlap_frames、window_blend、window_rope 及可选各段时长数组，计算 ranges 和成片总帧，不查素材</td>
+</tr>
+<tr>
+<td>POST /edit</td>
+<td><code>{"data":完整对象,"patch":改动对象}</code>，检查排期、标签、文件及音视频时长，返回 data 和 timing，不写回</td>
+</tr>
+<tr>
+<td>GET /editors</td>
+<td>列出已连接的时间轴编号。单个连接自动选中，多连接时 GET 和 PATCH 都使用 <code>/live?editor=编号</code></td>
+</tr>
+<tr>
+<td>GET /live</td>
+<td>通过副机 ComfyUI 地址直接读取当前 editor、node、revision、data</td>
+</tr>
+<tr>
+<td>PATCH /live</td>
+<td>传 revision 与 patch，以字符串段号为键。403 检查网页跨站来源，404 检查画布，409 检查编号和版本，400 修正参数，504 先确认写入状态</td>
+</tr>
+</tbody>
+</table></div>
+<p>例如只改第二段，不影响其他段。下面假定已有可用的图 1。完整 data 里的 scenes 为数组，patch 里的 scenes 为按段号索引的对象。文件路径字符串会启用，null 清空；单槽更新可用 image_slots，整组替换用 images，两者不能同传。</p>
+<pre><code class="language-json">{&quot;scenes&quot;:{&quot;2&quot;:{&quot;frames&quot;:124,&quot;overlap_frames&quot;:39,
+  &quot;prompt&quot;:&quot;&lt;Picture 1&gt; 中的女子放下杯子，抬眼望向镜头。&quot;,
+  &quot;image_slots&quot;:{&quot;1&quot;:true}}}}
+</code></pre>
+</section>
+<section id="sample"><h2>04　Tela 一采</h2>
+<p><strong>TelaBridgeStoryGenerate · ID 4</strong>　把 02 的 <code>server</code>（TELA_BRIDGE）与 03 的 <code>story</code>（TELA_STORY）合为一次 <code>POST /h3/generate</code>。单段走普通提示词或首尾帧接口，多段传逐窗计划。后端用相同的服务引擎处理请求，插件轮询进度并校验模型名、LoRA 顺序、每窗条件和覆盖范围。无需再串联旧采样器、时长或参考节点。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th>推荐值与范围</th>
+<th>实现与调整效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>server</td>
+<td>必接 02 输出</td>
+<td>决定服务、权重、LoRA 与超时。直接接 01 会绕过 LoRA 堆叠</td>
+</tr>
+<tr>
+<td>story</td>
+<td>必接 03.story</td>
+<td>决定正向文本、启用素材、分窗和帧数。与模型来源不一致会中止</td>
+</tr>
+<tr>
+<td>resolution</td>
+<td>工作流 <code>Tela · 736×1024 · 23:32</code></td>
+<td>决定一采的构图与空间网格。优先贴近参考图和目标画幅。升档会增加推理、传输和精修成本，不能保证纠正构图</td>
+</tr>
+<tr>
+<td>seed</td>
+<td>0 到 2⁶⁴−1，例 1494</td>
+<td>控制初始随机性。比参数时两阶段都固定；换一采种子通常影响构图、身份特征、动作与声音。浏览器端精确编辑建议不超 2⁵³−1</td>
+</tr>
+<tr>
+<td>生成后控制 control_after_generate</td>
+<td>fixed 固定，increment 递增，decrement 递减，randomize 随机</td>
+<td>控制下次排队所用种子。API 只传 seed，不传这个前端选项。相同种子不保证跨模型、驱动及硬件逐位一致</td>
+</tr>
+<tr>
+<td>steps</td>
+<td>1–200，Ref2V Turbo 8，FL2V Turbo 4</td>
+<td>影响去噪日程和耗时。按加速权重训练步数配对。低步数 LoRA 加步未必更细，可能使肤质、色彩或运动变差</td>
+</tr>
+<tr>
+<td>cfg</td>
+<td>0–30，步进 0.1，建议 1</td>
+<td>Bridge 在多窗要求两阶段都 ≤1。大于 1 会走额外引导路径，单窗也更耗资源，可能放大颜色与轮廓。小于 1 不能当作线性降低提示词强度</td>
+</tr>
+<tr>
+<td>sampler</td>
+<td>lcm / euler / piflow</td>
+<td>Turbo 用 lcm。euler 适合匹配的常规日程；切换后轨迹改变。piflow 对应 π-H3 路线，只在权重与采样方案匹配时选，不是 Turbo 的加速按钮</td>
+</tr>
+<tr>
+<td>audio_mode</td>
+<td>generate 默认；forced 必须有启用的独立音轨</td>
+<td>generate 生成声音，参考音频可提供条件。forced 保留输入轨并裁长补短。首尾帧、首段静音视频选 generate</td>
+</tr>
+</tbody>
+</table></div>
+<h3>一采输出与连接</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输出及序号</th>
+<th>形状 / 数据</th>
+<th>用法和约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 video · LATENT</td>
+<td>samples，CPU FP32 连续张量 [1,24,T,H/16,W/16]</td>
+<td>交给 05。F 为成片帧数，T=5×floor(F/17)+2。192 帧对应 57 个时间位置。禁止中间解码再编码</td>
+</tr>
+<tr>
+<td>1 audio · AUDIO</td>
+<td>waveform 为 [1,2,采样点]，sample_rate 取自服务</td>
+<td>直连 09.audio。生成音频按 24 fps 对齐最近采样点，强制音频裁切或补零。精修不替换这条声音</td>
+</tr>
+<tr>
+<td>2 context · TELA_H3_CONTEXT</td>
+<td>原配置、模型、引擎 ID、采样空间音频、素材、正向条件和回执</td>
+<td>必接 06.context。原图不要混接另一轮 context。后台重启后重新执行一采</td>
+</tr>
+<tr>
+<td>3 audio_latent · LATENT</td>
+<td>samples 为 audio_scaled / audio_scale，形状 [1,32,2,round(F×5/3)]，标记 type=audio</td>
+<td>音频时钟 40 Hz，仅扩展用途。它不是可试听的 AUDIO，不能接 CreateVideo</td>
+</tr>
+<tr>
+<td>4 positive · CONDITIONING</td>
+<td>可导出的 H3 文本和图像条件，复杂情况可能为空</td>
+<td>默认不连接，精修会自行决定是否复用。关键帧、视频和逐窗条件保留原素材路径，不强行套用一般 CLIP 条件</td>
+</tr>
+</tbody>
+</table></div>
+<h3>分辨率档位速查</h3>
+<p>档位都按 32 像素对齐。列名为目标比例，实际比例看下拉括号内的值。例如 1344×768 的实际比为 7:4。0.57 MP 的方形档和 768×768 重复，列表只显示一次。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>档组</th>
+<th>宽银幕 ≈21:9</th>
+<th>横 ≈16:9</th>
+<th>横 ≈4:3</th>
+<th>方形</th>
+<th>竖 ≈3:4</th>
+<th>竖 ≈9:16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H3 768</td>
+<td>1536×672</td>
+<td>1344×768</td>
+<td>1024×768</td>
+<td>768×768</td>
+<td>768×1024</td>
+<td>768×1344</td>
+</tr>
+<tr>
+<td>Tela 0.92 MP</td>
+<td>1504×640</td>
+<td>1312×736</td>
+<td>1120×864</td>
+<td>992×992</td>
+<td>864×1120</td>
+<td>736×1312</td>
+</tr>
+<tr>
+<td>Tela 0.57 MP</td>
+<td>1184×512</td>
+<td>1024×576</td>
+<td>896×672</td>
+<td>见上</td>
+<td>672×896</td>
+<td>576×1024</td>
+</tr>
+<tr>
+<td>Tela 0.38 MP</td>
+<td>960×416</td>
+<td>832×480</td>
+<td>736×544</td>
+<td>640×640</td>
+<td>544×736</td>
+<td>480×832</td>
+</tr>
+</tbody>
+</table></div>
+<p>补充档为 736×1024（23:32）和 1024×736（32:23）。共 25 档。试动作时可先用 0.38 或 0.57 MP，定稿时提高一采档位。大幅改变长宽比时重新检查人脸和首尾图的裁切。</p>
+</section>
+<section id="scale"><h2>05　H3 Latent 放大</h2>
+<p><strong>TelaBridgeUpscale · ID 5</strong>　直接调用已经安装的原版 LBH 节点 <code>MinimaxH3LatentUpscalerNode2D</code> 或 <code>MinimaxH3LatentUpscaler3D</code>。切换开关即可，无需替换连线。插件只做选择、参数映射和输出校验，不改原版节点文件。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>接口或选项</th>
+<th>工作流值 / 范围</th>
+<th>作用、建议与取舍</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>latent 输入</td>
+<td>04.video，24 通道 H3 LATENT</td>
+<td>只做空间放大。输入通道、批量、时间、空间尺寸和 dtype 均会校验</td>
+</tr>
+<tr>
+<td>use_3d</td>
+<td>开为 3D，关为 2D</td>
+<td>3D 利用相邻时间信息，优先试连续人物；2D 逐帧处理，适合检查纹理，观察快速运动时是否闪烁。实际显存与速度要实测</td>
+</tr>
+<tr>
+<td>scale</td>
+<td>1.00–4.00，步进 0.05，建议 1.50</td>
+<td>两轴分别乘倍率后向最近的 32 像素取整，正好半档时按偶数舍入。736×1024 得 1088×1536。倍率翻倍约四倍空间位置。1 倍仍会经过模型，不是旁路</td>
+</tr>
+<tr>
+<td>model_2d</td>
+<td>自动或 2D 对应权重</td>
+<td>仅 2D 生效。自动优先 minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors；有多个候选又找不到标准名时手选</td>
+</tr>
+<tr>
+<td>model_3d</td>
+<td>自动或 3D 对应权重</td>
+<td>仅 3D 生效。优先 minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors。权重在 Comfyui/models/latent_upscale_models</td>
+</tr>
+<tr>
+<td>chunking</td>
+<td>开</td>
+<td>3D 由原节点管理时间块与重叠，2D 按下项切块。节省峰值显存，可能增加耗时。关闭后整段前向，长片更易内存不足</td>
+</tr>
+<tr>
+<td>sharpness_2d</td>
+<td>1–6，建议 1 起</td>
+<td>仅支持锐度档的 2D 权重生效。1 最贴近原图，6 最锐，过高可放大噪点和边缘光晕。不支持的权重会忽略</td>
+</tr>
+<tr>
+<td>chunk_frames_2d</td>
+<td>4–256，步进 4，模板 32</td>
+<td>仅 2D 且开启分块有效。原节点按 Latent 时间维分批，显存紧张试 16 或 8。不是播放帧数，不影响片长</td>
+</tr>
+<tr>
+<td>force_unload</td>
+<td>开</td>
+<td>放大后卸载该模型，给 Tela 精修留显存。关掉有利重复放大，却会增加同卡并存压力</td>
+</tr>
+<tr>
+<td>device</td>
+<td>cuda / rocm / cpu</td>
+<td>5090 D 用 cuda。rocm 需相应 AMD 环境；cpu 显著更慢，部分精度或算子可能不支持</td>
+</tr>
+<tr>
+<td>precision</td>
+<td>bf16 / fp16 / fp32</td>
+<td>建议 bf16。fp16 动态范围较小，fp32 显存更高。只改放大计算精度，不改变 DiT 量化格式</td>
+</tr>
+<tr>
+<td>latent 输出</td>
+<td>LATENT → 06.samples</td>
+<td>保留批量、24 通道、时间和原 dtype。不会增加视频帧数或重新生成音频</td>
+</tr>
+<tr>
+<td>尺寸与模型</td>
+<td>STRING → ID 16 PreviewAny.source</td>
+<td>显示实际模型、倍率、最终尺寸和比例。先核对它再判断存盘分辨率</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="refine"><h2>06　Tela 精修</h2>
+<p><strong>TelaBridgeRefine · ID 6</strong>　将放大后的 FP32 视频、原始缩放音频和可复用条件打包为 safetensors，向同一服务提交 <code>POST /h3/refine</code>。按放大后的网格重新计算宽高，检查引擎编号和实际 sigma 序列。模型、LoRA 变化或内存压力可能造成权重重新准备。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>端口 / 选项</th>
+<th>推荐值</th>
+<th>实现与画面影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>samples</td>
+<td>05.latent</td>
+<td>要求时间长度与一采完全一致、空间网格为偶数、全为有限值。改时间轴后不可混用旧 Latent</td>
+</tr>
+<tr>
+<td>context</td>
+<td>04.context</td>
+<td>决定原提示、分窗、首尾图、音频、基础模型与引擎。服务重启会拒绝旧上下文</td>
+</tr>
+<tr>
+<td>seed / 生成后控制</td>
+<td>1494，fixed</td>
+<td>只改此处通常主要改变细节和新增纹理。与一采相同便于记录，无需强制相等。上下限和四种控制行为同 04</td>
+</tr>
+<tr>
+<td>steps</td>
+<td>1–200，先用 3</td>
+<td>影响二采更新次数；更多步耗时更高。固定其他条件再试 4–5 步，不保证越多越好</td>
+</tr>
+<tr>
+<td>cfg</td>
+<td>0–30，建议 1，分窗 ≤1</td>
+<td>较高引导会改变语义和对比度。单窗超过 1 时不要接外部 positive</td>
+</tr>
+<tr>
+<td>sampler</td>
+<td>euler 默认，或 lcm</td>
+<td>euler 做低去噪基线；lcm 需对照相应蒸馏配置。二采菜单没有 piflow</td>
+</tr>
+<tr>
+<td>denoise</td>
+<td>0.001–1.0，步进 0.01，建议 0.25</td>
+<td>小幅试 0.15–0.20 可减少改脸，0.30–0.40 可能重建更多细节也更容易漂移。它决定截取日程的区间，不表示重画百分比</td>
+</tr>
+<tr>
+<td>sigmas 可选</td>
+<td>默认不接，类型 SIGMAS</td>
+<td>传入后覆盖 steps 和 denoise。必须是一维 2–201 个有限值，首值 ≤1，严格递减，末值为 0。采样步数为长度减 1</td>
+</tr>
+<tr>
+<td>lora_config 可选</td>
+<td>默认不接，类型 TELA_BRIDGE</td>
+<td>空时沿用 02。另接同服务同模型的堆叠输出会<strong>替换</strong>二采完整 LoRA 列表。要保留加速项须在替换栈中列出。不要接反系列 LoRA</td>
+</tr>
+<tr>
+<td>positive 可选</td>
+<td>默认不接，类型 CONDITIONING</td>
+<td>限有可复用条件且 CFG ≤1。自定义须为单条 H3 文本 [1,N,5120]，可含图像条件；不支持把一般 CLIP、关键帧或音视频条件塞入此口</td>
+</tr>
+<tr>
+<td>LATENT 输出</td>
+<td>接 08.samples</td>
+<td>只输出精修后的视频 Latent。音频继续走 04 → 09 直线</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>数值细节</strong>　未接 sigmas 时，令 L=floor(steps/denoise)，取最后 steps 个偏移量，按 1000/L 等距。L≤1000 时向下取整，转成 t=1−偏移/1000，再用 12t/(1+11t) 并追加 0。3 步、0.25 得到约 [0.8000, 0.7064, 0.5239, 0]。所以 denoise=0.25 并不表示首个 sigma 为 0.25。</p>
+</section>
+<section id="export"><h2>07–10　解码、合成与保存</h2>
+<h3>07　VAELoader 与 08　VAEDecode</h3>
+<p><strong>ID 7</strong> 的 <code>vae_name</code> 使用 <code>minimax_h3_video_vae_fp16.safetensors</code>，输出 VAE。它把视频解码模型交给 ID 8。此处是 ComfyUI 最终解码的权重，与 Tela 侧用于编码参考素材的权重分开。使用其他模型族或音频 VAE 会导致通道不匹配、异常颜色或报错。更换精度可能改变内存和细节，建议保持模板值。</p>
+<p><strong>ID 8</strong> 的 <code>samples</code> 接 06.LATENT，<code>vae</code> 接 07.VAE。输出 <code>IMAGE</code> 是按时间排列的 RGB 图像批，形状通常为 [帧数,高,宽,3]。这是整条主线唯一一次视频 VAE Decode。解码阶段要容纳最终像素，长视频在这里仍可能耗尽内存。示例 192 帧的 FP32 RGB 数据本身约 3.59 GiB，不含模型、中间张量和编码器。</p>
+<h3>09　CreateVideo</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入 / 输出</th>
+<th>工作流值与用途</th>
+<th>更改的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>images / audio</td>
+<td>ID 8 的 IMAGE 与 ID 4 的 AUDIO</td>
+<td>保留第一阶段声音。audio 可断开生成无声视频，不会减少已完成的一采音频推理</td>
+</tr>
+<tr>
+<td>fps</td>
+<td>浮点 1–120，必须按本图 24 播放才能保持同步</td>
+<td>相同 192 帧改 30 fps 只有 6.4 秒，音频不会按剧情同步重排。要高帧率请另做插帧处理</td>
+</tr>
+<tr>
+<td>bit_depth</td>
+<td>auto / 8 / 10</td>
+<td>默认 sRGB 自动 8 位，HDR 自动 10 位。10 位可降低后续处理的量化损失，不能恢复不存在的细节</td>
+</tr>
+<tr>
+<td>color_space</td>
+<td>sRGB / HDR / HDR PQ</td>
+<td>这里选择输入的含义。模板 sRGB。HDR 为 BT.2020/HLG，HDR PQ 为 BT.2020/PQ。错误标注会导致亮度或颜色异常</td>
+</tr>
+<tr>
+<td>chroma_subsampling</td>
+<td>auto / 444 / 422 / 420 / none</td>
+<td>自动跟随编码器。444 完整色度，422 横向减半，420 双轴减半，本机 none 与 auto 都交给编码器选择。编码器可能退到最接近的受支持值</td>
+</tr>
+<tr>
+<td>codec</td>
+<td>none / auto / h264 / av1 / prores</td>
+<td>默认 none 保持帧张量，交给 10 统一编码。auto 立即用 H.264；指定编码可能导致保存时再次转码</td>
+</tr>
+<tr>
+<td>VIDEO 输出</td>
+<td>接 10.video</td>
+<td>包含图像、帧率、声音及颜色信息。此处没有写入文件</td>
+</tr>
+</tbody>
+</table></div>
+<h3>10　SaveVideo</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>推荐与可选值</th>
+<th>实际作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>video / VIDEO 输出</td>
+<td>输入 09.VIDEO，输出原 VIDEO</td>
+<td>执行时保存到 ComfyUI output，并显示播放预览。后接节点拿到原对象</td>
+</tr>
+<tr>
+<td>filename_prefix</td>
+<td><code>video/Tela-H3</code></td>
+<td>由相对子目录和文件名前缀组成，自动增加序号。换名只影响归档。生成的视频可能包含工作流、提示词和素材路径，分享前检查元数据</td>
+</tr>
+<tr>
+<td>format</td>
+<td>mp4 默认；还可 auto、mkv、webm、mov</td>
+<td>auto 跟随编码。MP4 适合通用播放，MKV 可容纳多种流，WebM 选 AV1，MOV 适合 ProRes 中间母版</td>
+</tr>
+<tr>
+<td>format.codec</td>
+<td>h264 默认；按容器另有 auto、av1、prores</td>
+<td>H.264 兼容性好，AV1 适合压缩但编码和播放设备要求不同，ProRes 文件大、适合剪辑。auto 尝试保留兼容流</td>
+</tr>
+<tr>
+<td>format.codec.encoding</td>
+<td>auto / re-encode</td>
+<td>H.264 和 AV1 可选。自动优先复用兼容流；需要指定压缩强度时才用 re-encode，可能增加时间与损失</td>
+</tr>
+<tr>
+<td>format.codec.encoding.crf</td>
+<td>H.264 为 0–51，默认 18。AV1 为 0–63，默认 24</td>
+<td>仅重编码时出现。同一编码器下越小一般越清晰且越大。测试时固定 CRF，避免将压缩涂抹误判为模型问题</td>
+</tr>
+</tbody>
+</table></div>
+<h3>三个 PreviewAny</h3>
+<p>ID 14 的 <code>source</code> 读取 03 的时间明细，ID 20 读取 03 的选图明细，ID 16 读取 05 的尺寸与模型。它们接受任意类型，此图均为 STRING。用途是诊断分段、编号和输出尺寸，无采样参数，不改变画面。预览与当前编辑不一致时检查是否已执行新配置。</p>
+</section>
+<section id="utilities"><h2>保留的三个辅助节点</h2>
+<p>它们可在节点菜单中搜索，不额外占用主图。插件只注册六个主流程节点和以下三个辅助节点。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>节点</th>
+<th>接口和选项</th>
+<th>实现与使用建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TelaBridgeCheck · Tela Check Runtime</td>
+<td>输入 <code>server_url</code>，默认 <code>http://127.0.0.1:8765</code>；输出 STRING</td>
+<td>查 /h3/status 和 /v1/models，回环时补充本地布局。检查 ready、engine_id、timeline_v2、timeline_keyframes、队列及显存。不会加载新模型或提升画质</td>
+</tr>
+<tr>
+<td>TelaBridgeFree · Tela Release VRAM</td>
+<td>必接 <code>server</code>，可选 <code>after</code> 为 LATENT，输出 STRING</td>
+<td>after 只用于建立先后依赖。确认服务空闲后调用 /h3/free，忙时拒绝。需要让卡给其他任务时单独运行，避免接到常用主线或在一采后过早释放。下次可能需要恢复权重</td>
+</tr>
+<tr>
+<td>TelaBridgePromptOutput · 本地提示词预览与模型卸载</td>
+<td>输入 <code>clip</code> 为 CLIP，<code>text</code> 为 STRING 强制连线；输出 STRING</td>
+<td>本地增强自动建图，返回文字并尝试卸载本次文本模型。缺少定向卸载 API 时提示警告。不会更换视频模型或直接执行视频采样</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="checks"><h2>排错与实测记录</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先检查</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工作流报旧节点缺失</td>
+<td>是否仍是浏览器上次打开的图、旧视频内嵌图或历史任务</td>
+<td>旧图的选通、按秒、独立 FL / Ref 采样、时长对齐等入口已经移除。刷新后从工作流列表重新打开 Tela-H3</td>
+</tr>
+<tr>
+<td>一换模型就报 LoRA 不符</td>
+<td>首槽是否仍为其他家族，额外槽是否启用，remote_model 是否覆盖下拉</td>
+<td>按 01 配对表校对。无头 API 不会触发前端切换逻辑</td>
+</tr>
+<tr>
+<td>图像或角色不对</td>
+<td>逐段检查「选图明细」、启用状态、公共词中的引用</td>
+<td>写当前段固定槽号，给每张图明确角色。不要把人物编号当成图号</td>
+</tr>
+<tr>
+<td>后段从头再演、接缝跳变</td>
+<td>查看每段新增时间、接续方式、是否有重复首尾约束</td>
+<td>先用等长 pin，22 或 39 帧重叠，第二段从上段状态接着写。减少重叠内互相冲突的引导</td>
+</tr>
+<tr>
+<td>生成成功但精修失败</td>
+<td>观察 06.context、两阶段 CFG、512 MiB 上传量、引擎是否更换</td>
+<td>先降低倍率或段数。服务重启时重跑一采。精修单独出错别把图解码再编码回去</td>
+</tr>
+<tr>
+<td>显存或系统内存不足</td>
+<td>区分 Tela 采样、放大、最终 VAE 和存盘阶段</td>
+<td>先降一采档或倍率，再减段数与参考尺寸。开启分块与 force_unload。最终帧批仍需足够内存</td>
+</tr>
+<tr>
+<td>音画不同步、没有声音</td>
+<td>09 是否 24 fps、audio 连线、forced 音轨长度、视频参考是否被静音</td>
+<td>恢复 24 fps，接回 04.audio。要原音请选择原生分窗、独立音频和 forced，关闭首段视频。逐段接续仅提供生成音轨。不再保留末端裁帧节点</td>
+</tr>
+<tr>
+<td>进度暂时不动</td>
+<td>看 ComfyUI 队列及 Tela 日志，检查是否正加载文本编码器</td>
+<td>在 ComfyUI 中断自己的任务会触发后端取消和记录清理。当前编码或 CUDA 步可能需要先完成。避免反复排队</td>
+</tr>
+</tbody>
+</table></div>
+<h3>本机验证</h3>
+<p>2026-12-09，Windows 11，RTX 5090 D。统一模板用 Ref2VA NVFP4、单个 8 步 Turbo、第一段两张图、第二段一张图，3D 放大 1.5 倍，二采 Euler 3 步、denoise 0.25。输出 1088×1536，192 帧，逐帧时间戳连续，音画均为 8.000 秒。一采 166.967 秒，二采 172.051 秒，整图 422.59 秒。两阶段 engine_id 一致，累计 DiT 加载计数保持 5，阶段间视频解码 0 次。服务日志显示编码后释放过文本编码器。这个时间包含当次机器负载，不是固定性能承诺。</p>
+<p>公开测试数据见仓库 docs/EXPERIMENTS.zh-CN.md。片源与肖像未随项目分发。</p>
+<h3>实现依据与边界</h3>
+<p>实现可查 <a href="../nodes_bridge.py">节点定义</a>、<a href="../timeline.py">档位与分窗</a>、<a href="../segments.py">选图与编号</a>、<a href="../protocol.py">传输和 sigma</a>、<a href="../upscale.py">放大委托</a>、<a href="../timeline_api.py">编辑接口</a> 和 <a href="https://github.com/Comfy-Org/ComfyUI/blob/master/comfy_extras/nodes_video.py">ComfyUI 视频节点</a>。上游说明见 <a href="https://github.com/sfumato-ai/tela/blob/v0.5.1/docs/cli.md">Tela v0.5.1 CLI</a>、<a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMax H3 模型卡</a> 和 <a href="https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4">Sfumato NVFP4 权重说明</a>。分段首尾帧和逐窗素材是本地桥接扩展。工作流只暴露当前实现可用的功能。</p>
+</section>
+<footer>Tela-H3　·　当前工作流说明　·　计算器只处理数值，页面不会发送提示词或素材。</footer></main>
+
+<script>
+if(location.protocol!=="file:"){
+  for(const a of document.querySelectorAll('a[href^="../"]')){
+    const plain=document.createElement("span");
+    plain.textContent=a.textContent;
+    plain.title="此文件在副机项目目录内";
+    a.replaceWith(plain);
+  }
+  document.querySelector("header a").href=new URL("../../",location.href).href;
+  const note=document.createElement("p");
+  note.className="muted";
+  note.textContent="局域网阅读版 · 样片、回执和项目源码在副机的工程目录中。";
+  document.querySelector("footer").prepend(note);
+}
+
+const el=id=>document.getElementById(id),count=el("num"),len=el("len"),over=el("over");
+const options=(box,start,limit)=>{const prev=box.value;box.replaceChildren();for(let i=start;i<limit;i+=17)box.add(new Option(i+" 帧 · "+(i/24).toFixed(3)+" 秒",i));if(prev&&+prev<limit)box.value=prev};
+function update(){
+ const n=count.valueAsNumber,l=+len.value;options(over,22,l);over.disabled=n===1;
+ const o=+over.value,h=l-o,total=l+(n-1)*h,max=Math.min(168,1+Math.floor((2878-l)/h));
+ const chart=el("chart");chart.replaceChildren();el("explain").textContent="";
+ if(!Number.isInteger(n)||n<1||n>max){el("total").textContent="该组合最多 "+max+" 段，请输入 1 至 "+max+" 之间的整数。";return}
+ el("total").textContent=total+" 帧 · "+(total/24).toFixed(3)+" 秒";
+ const width=l+(Math.min(n,5)-1)*h;
+ for(let i=0;i<Math.min(n,5);i++){
+   let track=document.createElement("div"),bar=document.createElement("div");track.className="track";bar.className="bar";bar.style.left=(100*i*h/width)+"%";bar.style.width=(100*l/width)+"%";bar.textContent=(i+1)+" · "+i*h+"–"+(i*h+l-1);track.append(bar);chart.append(track);
+ }
+ el("explain").textContent=(n>5?"图示前 5 段。":"")+"帧号从 0 起。"+(n===1?"单段无重叠。":"每个后续段新增 "+h+" 帧，约 "+(h/24).toFixed(3)+" 秒。")+"本组合上限 "+max+" 段，实际还受资源限制。";
+}
+options(len,107,346);[count,len,over].forEach(c=>c.addEventListener("input",update));update();
+const search=el('find'),sections=[...document.querySelectorAll("main section")],links=[...document.querySelectorAll("nav a")];
+function filter(){let q=search.value.trim().toLowerCase(),hits=0;sections.forEach((s,i)=>{let hide=!s.textContent.toLowerCase().includes(q);s.hidden=hide;links[i].hidden=hide;if(!hide)hits++});el('no').textContent=q?"匹配 "+hits+" 个章节":""}
+search.addEventListener('input',()=>{filter();window.scrollTo(0,0)});
+document.addEventListener("click",e=>{if(e.target.closest('a[href^="#"]')&&search.value){search.value="";filter()}});
+const light=()=>{let active=sections.filter(s=>!s.hidden&&s.getBoundingClientRect().top<160).pop()||sections.find(s=>!s.hidden);links.forEach(a=>a.classList.toggle("active",a.hash==="#"+active?.id))};
+window.addEventListener("scroll",light,{passive:true});light();
+</script></body></html>

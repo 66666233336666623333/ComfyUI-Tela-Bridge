@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "count": 4,
+  "common_prompt": "连续的摄影棚长镜头。深青色翻领的工程师站在镜墙前，金属眼镜、顶灯和冷色反光保持一致。",
+  "scenes": [
+    {
+      "prompt": "镜面映着工程师的正脸。镜头缓慢靠近，一条细纹从镜面中央延伸到边缘，焦点移向裂纹。",
+      "images": []
+    },
+    {
+      "prompt": "裂纹已经铺开。镜头贴近缓慢翻转的碎片向左移动，穿过两片玻璃之间的空隙，远处露出浅色工装。",
+      "images": []
+    },
+    {
+      "prompt": "延续向左的运动。焦点从玻璃反光移向镜墙另一侧的工程师，他低下头观察手中的小纸片，镜头停在胸口以上。",
+      "images": []
+    },
+    {
+      "prompt": "他仍低着头。目光先抬起，随后缓慢抬头，镜架映出一条白色顶灯，镜头停在平静的面部近景。",
+      "images": []
+    }
+  ],
+  "media_mode": "files",
+  "segment_frames": 209,
+  "overlap_frames": 73,
+  "control_mode": "references",
+  "continuation": "independent"
+}
