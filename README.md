@@ -14,7 +14,9 @@
 | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
 | 人物被玻璃碎片遮挡后，目标面孔能否延续？ | 人物转身时看脸与字幕，结尾看红色数字出现的先后。 |
 
-左上为参考片段，右上为 Tela H3 首采，左下为独立局部合成。右下显示当前窗、重叠帧数和中英解说。两条 AI 合成实验均使用《流浪地球 2》剪辑合集的片段音轨。所有定位从各自片段第 0 帧开始。[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [数据与观察结论](docs/EXPERIMENTS.zh-CN.md)
+左上为参考片段，右上为 Tela H3 首采，左下为独立局部合成。右下显示当前窗、重叠帧数和中英解说。两条 AI 合成实验都从各自片段第 0 帧起算。[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [数据与观察结论](docs/EXPERIMENTS.zh-CN.md)
+
+**参考剪辑**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/)，由 [w空丶](https://space.bilibili.com/570144366/) 于 2023 年 8 月 7 日发布在哔哩哔哩。两条实验的参考画面与音轨均取自该合集。 [素材与转载说明](THIRD_PARTY_NOTICES.md)
 
 ## 工作流
 

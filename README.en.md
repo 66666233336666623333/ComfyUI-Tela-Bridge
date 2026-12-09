@@ -14,7 +14,9 @@ Direct MiniMax H3 shots on one ComfyUI canvas. Each scene has its own prompt, du
 | [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
 | Does the requested likeness persist when the face comes back into view? | Compare the face and subtitles during the turn, then watch when the red digit appears. |
 
-The top row pairs the source clip with the Tela H3 first pass. The lower row shows a separate local composite and bilingual notes with the current window and overlap. Both AI experiments use audio from their respective clips in an edited compilation of *The Wandering Earth II*. Each timeline starts at its own frame zero. [All files and checksums](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [Measurements and findings](docs/EXPERIMENTS.zh-CN.md)
+The top row pairs the source clip with the Tela H3 first pass. The lower row shows a separate local composite and bilingual notes with the current window and overlap. Each AI comparison starts at its own frame zero. [All files and checksums](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [Measurements and findings](docs/EXPERIMENTS.zh-CN.md)
+
+**Source compilation**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/), uploaded to Bilibili by [w空丶](https://space.bilibili.com/570144366/) on August 7, 2023. Both experiments use picture and audio from this compilation of *The Wandering Earth II*. [Media and reuse terms](THIRD_PARTY_NOTICES.md)
 
 ## Workflow
 
