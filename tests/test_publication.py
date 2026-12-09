@@ -55,11 +55,29 @@ class PublishedEvidence(unittest.TestCase):
         f=read(a/"final-checks.json")
         self.assertEqual(len({v["audio_hash"] for v in f.values()}),1)
         self.assertEqual(int(f["Tela-H3-AI-32s.mp4"]["streams"][0]["nb_frames"]),768)
-        for item in read(a/"face-check.json").values():
+        glass=read(a/"face-check.json")
+        for item in glass.values():
             scores=[v for v in item["detail"].values() if v is not None]
             self.assertEqual(len(scores),item["frames"])
             self.assertAlmostEqual(median(scores),item["median"],places=4)
+        # Keep the panel order used in the report. Drop a time from all three
+        # series if any view lacks a usable face, including the two missed returns.
+        panels=[glass[k]["detail"] for k in ("original","H3","face")]
+        times=sorted(set.intersection(*(set(r) for r in panels)),key=float)
+        shared=[t for t in times if all(r[t] is not None for r in panels)]
+        self.assertEqual([t for t in times if t not in shared],["17.0","17.5"])
+        for ids,count,expected in [
+            (shared,35,(.0951,.0900,.7352)),
+            ([k for k in shared if float(k)<=3.5],7,(.1258,.1324,.7184)),
+            ([k for k in shared if float(k)>=17],28,(.0861,.08155,.7399)),
+        ]:
+            self.assertEqual(len(ids),count)
+            for row,want in zip(panels,expected):
+                self.assertAlmostEqual(median(row[t] for t in ids),want,places=5)
+        self.assertEqual([r["25.0"] for r in panels],[.095,.1094,.7403])
         compare=read(b/"feature-comparison.json")
+        self.assertEqual([compare["rows"][k][str(31*30)] for k in ("source","tela","composite")],
+                         [-.02119,.55897,.78853])
         for group,ids in compare["groups"].items():
             rows=compare["rows"]
             matched=[str(i) for i in ids if all(str(i) in row for row in rows.values())]
@@ -72,7 +90,11 @@ class PublishedEvidence(unittest.TestCase):
         self.assertEqual(stats["changed_samples_outside_face"],0)
         self.assertEqual(stats["altered"]+stats["unchanged"],stats["subtitle_frames_exact"])
         self.assertEqual(stats["subtitle_frames_exact"],2280)
+        self.assertEqual((stats["altered"],stats["unchanged"]),(682,1598))
+        self.assertEqual((stats["location_frames_exact"],stats["end_title_frames_exact"]),(210,180))
         self.assertEqual(stats["master_audio_sha256"],stats["original_audio_sha256"])
         title=read(b/"red-title.json")
         for k in ("120","250","400"):
             self.assertEqual(title["guide"][k][0][0]-title["tela"][k][0][0],111)
+        self.assertEqual(title["guide"]["250"][0][:2],[1714,1824])
+        self.assertEqual(title["tela"]["250"][0][:2],[1603,1734])
