@@ -1,0 +1,112 @@
+[
+  {
+    "elapsed_s": 87.302,
+    "engine_id": "3216624886",
+    "frames": 107,
+    "width": 640,
+    "height": 640,
+    "model": "minimax-h3-ref2va-nvfp4.safetensors",
+    "loras": [
+      {
+        "name": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "weight": 1.0
+      }
+    ],
+    "peak_bytes": 17122327052,
+    "sigmas": [
+      1.0,
+      0.9882352948188782,
+      0.9729729890823364,
+      0.9523809552192688,
+      0.9230769276618958,
+      0.8780487775802612,
+      0.800000011920929,
+      0.6315789222717285,
+      0.0
+    ],
+    "status": "completed",
+    "video_decodes": 0,
+    "weight_loads": 1,
+    "reused_conditioning": false
+  },
+  {
+    "elapsed_s": 93.689,
+    "engine_id": "3216624886",
+    "frames": 107,
+    "width": 640,
+    "height": 640,
+    "model": "minimax-h3-ref2va-nvfp4.safetensors",
+    "loras": [
+      {
+        "name": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "weight": 1.0
+      }
+    ],
+    "peak_bytes": 17128999692,
+    "sigmas": [
+      1.0,
+      0.9882352948188782,
+      0.9729729890823364,
+      0.9523809552192688,
+      0.9230769276618958,
+      0.8780487775802612,
+      0.800000011920929,
+      0.6315789222717285,
+      0.0
+    ],
+    "status": "completed",
+    "video_decodes": 0,
+    "weight_loads": 1,
+    "reused_conditioning": false
+  },
+  {
+    "elapsed_s": 101.566,
+    "engine_id": "3216624886",
+    "frames": 107,
+    "width": 800,
+    "height": 800,
+    "model": "minimax-h3-ref2va-nvfp4.safetensors",
+    "loras": [
+      {
+        "name": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "weight": 1.0
+      }
+    ],
+    "peak_bytes": 17787479052,
+    "sigmas": [
+      0.800000011920929,
+      0.7063800096511841,
+      0.5239084959030151,
+      0.0
+    ],
+    "status": "completed",
+    "video_decodes": 0,
+    "weight_loads": 1,
+    "reused_conditioning": false
+  },
+  {
+    "elapsed_s": 58.372,
+    "engine_id": "3216624886",
+    "frames": 107,
+    "width": 800,
+    "height": 800,
+    "model": "minimax-h3-ref2va-nvfp4.safetensors",
+    "loras": [
+      {
+        "name": "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "weight": 1.0
+      }
+    ],
+    "peak_bytes": 17787982348,
+    "sigmas": [
+      0.800000011920929,
+      0.7063800096511841,
+      0.5239084959030151,
+      0.0
+    ],
+    "status": "completed",
+    "video_decodes": 0,
+    "weight_loads": 1,
+    "reused_conditioning": false
+  }
+]

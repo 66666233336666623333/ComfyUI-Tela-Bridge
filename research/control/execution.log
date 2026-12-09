@@ -1,0 +1,8 @@
+[INFO] Tela D2-C Generate 1/2, frames=107, references=3, cache=False
+[INFO] Tela D2-C Generate 2/2, frames=107, references=3, cache=False
+[INFO] Tela D2-C verified exact prefix video=7 audio=36
+[INFO] Tela D2-C Refine 1/2
+[INFO] Tela D2-C Refine 2/2
+[INFO] Tela D2-C verified exact prefix video=7 audio=0
+[INFO] Requested to load MiniMaxH3VideoVAE
+[INFO] Prompt executed in 384.73 seconds
