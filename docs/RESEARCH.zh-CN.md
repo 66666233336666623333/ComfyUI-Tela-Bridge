@@ -220,6 +220,8 @@ ComfyUI 从排队执行到保存共 384.73 秒，原生四次合计约 340.93 �
 
 ## 9　两次电影镜头给工程设计的反馈
 
+[实验 A · 玻璃碎裂与身份保持](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [实验 B · 医院跟拍与字幕漂移](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说字幕与校验清单](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09)
+
 两个镜头来自《流浪地球 2》的剪辑合集。下文的“原片”指对应的参考片段。每次实验分别从本段第 0 帧起算，所有取样点均为片内位置，不对应电影正片时间码。
 
 ### 9.1　玻璃碎裂，为什么上一窗有效却没有保住人物

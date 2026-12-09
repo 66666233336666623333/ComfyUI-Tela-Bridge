@@ -4,7 +4,19 @@
 
 Direct MiniMax H3 shots on one ComfyUI canvas. Each scene has its own prompt, duration, overlap and media. A resident [Tela](https://github.com/sfumato-ai/tela) server samples the scenes. For a higher-resolution result, ComfyUI upscales the native video latent and sends it back for refinement. The last video latent is decoded once and paired with first-pass audio.
 
-**Start with the [Windows guide](docs/WINDOWS.md).** This integration requires the included patch for Tela v0.5.1. Stock Tela lacks the extended endpoints. The repository provides source, build scripts, tests and measurements. Supply your own models and media. No prebuilt executable is included. The test machine ran Windows x64 with an RTX 5090 D 32 GB.
+**Start with the [Windows guide](docs/WINDOWS.md).** This integration requires the included patch for Tela v0.5.1. Stock Tela lacks the extended endpoints. Supply your own models and input media. No prebuilt executable is included. The test machine ran Windows x64 with an RTX 5090 D 32 GB.
+
+## Two long-shot experiments
+
+| A · Jensen Huang · 32 s · 4 windows | B · Donald Trump · 76 s · 7 windows |
+|:---|:---|
+| [![Three views of the subject returning after the glass breaks](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![Face and subtitle comparison during the hospital close-up](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
+| [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
+| Does the requested likeness persist when the face comes back into view? | Compare the face and subtitles during the turn, then watch when the red digit appears. |
+
+The top row pairs the source clip with the Tela H3 first pass. The lower row shows a separate local composite and bilingual notes with the current window and overlap. Both AI experiments use audio from their respective clips in an edited compilation of *The Wandering Earth II*. Each timeline starts at its own frame zero. [All files and checksums](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [Measurements and findings](docs/EXPERIMENTS.zh-CN.md)
+
+## Workflow
 
 ```mermaid
 flowchart LR

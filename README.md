@@ -4,7 +4,19 @@
 
 在 ComfyUI 的一张画布上编排 MiniMax H3 长镜头。每段有自己的提示词、时长、重叠和参考素材。生成由常驻的 [Tela](https://github.com/sfumato-ai/tela) 执行。需要更高分辨率时，先在 ComfyUI 放大原生视频潜变量，再交给同一服务精修，最后解码一次并配上首采音频。
 
-**首次安装请先看 [Windows 指南](docs/WINDOWS.md)。** 本项目包含针对 Tela v0.5.1 的源码补丁。原版服务缺少下面用到的接口。公开包提供可核对的源码、构建脚本与测试，不含预编译程序、模型、参考影片或人物素材。实测环境为 Windows x64 和 RTX 5090 D 32 GB。
+**首次安装请先看 [Windows 指南](docs/WINDOWS.md)。** 本项目包含针对 Tela v0.5.1 的源码补丁。原版服务缺少下面用到的接口。运行时请自行准备模型和输入素材。实测环境为 Windows x64 和 RTX 5090 D 32 GB。
+
+## 两次长镜头实验
+
+| A · 黄仁勋 · 32 秒 · 4 窗 | B · 唐纳德·特朗普 · 76 秒 · 7 窗 |
+|:---|:---|
+| [![玻璃碎裂后人物重新入镜，三路画面对照](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![医院近景中的面孔与双语字幕对照](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
+| [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
+| 人物被玻璃碎片遮挡后，目标面孔能否延续？ | 人物转身时看脸与字幕，结尾看红色数字出现的先后。 |
+
+左上为参考片段，右上为 Tela H3 首采，左下为独立局部合成。右下显示当前窗、重叠帧数和中英解说。两条 AI 合成实验均使用《流浪地球 2》剪辑合集的片段音轨。所有定位从各自片段第 0 帧开始。[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [数据与观察结论](docs/EXPERIMENTS.zh-CN.md)
+
+## 工作流
 
 ```mermaid
 flowchart LR
