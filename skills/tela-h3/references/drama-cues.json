@@ -1,0 +1,52 @@
+[
+  {
+    "scene": 1,
+    "kind": "action",
+    "start": 12,
+    "end": 90,
+    "text": "举杯"
+  },
+  {
+    "scene": 1,
+    "kind": "sound",
+    "start": 90,
+    "end": 102,
+    "text": "右侧两声轻敲"
+  },
+  {
+    "scene": 1,
+    "kind": "action",
+    "start": 95,
+    "end": 127,
+    "text": "目光先转向右，杯子停在唇下"
+  },
+  {
+    "scene": 2,
+    "kind": "action",
+    "start": 143,
+    "end": 153,
+    "text": "轻吸气"
+  },
+  {
+    "scene": 2,
+    "kind": "dialogue",
+    "start": 155,
+    "end": 199,
+    "speaker": "S1",
+    "text": "你还是来了。"
+  },
+  {
+    "scene": 3,
+    "kind": "action",
+    "start": 232,
+    "end": 285,
+    "text": "手腕放松，杯底落托"
+  },
+  {
+    "scene": 3,
+    "kind": "sound",
+    "start": 283,
+    "end": 289,
+    "text": "杯碟轻碰一次"
+  }
+]

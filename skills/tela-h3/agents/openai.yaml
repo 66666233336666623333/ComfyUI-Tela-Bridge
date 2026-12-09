@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tela H3 分段导演"
+  short_description: "接手 Drama Skills 分镜，编排公共词与逐段正文，核对时间边界和参考槽"
+  default_prompt: "使用 $tela-h3 接手本集剧本、分镜和素材，保留镜号，先列出镜头到新增帧的映射，再编写公共词和逐段正文并预检。"

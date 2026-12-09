@@ -1,0 +1,35 @@
+{
+  "control_mode": "references",
+  "count": 2,
+  "segment_frames": 107,
+  "overlap_frames": 22,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "audio": null,
+  "common_prompt": "米兰露天咖啡馆，金色侧光，白色杯碟，人物与镜头方向不变。持续低声交谈的环境声。",
+  "scenes": {
+    "1": {
+      "frames": null,
+      "video": null,
+      "images": [
+        null,
+        null,
+        "TelaBridge/dama_sheet_final.png",
+        null,
+        null,
+        null,
+        "TelaBridge/dama_4mp_milan_cafe.png"
+      ],
+      "prompt": "<Subject 1> 的外观以 <Picture 3> 为准，沿用 <Picture 7> 的咖啡桌与坐姿。她右手缓慢举起杯子，杯沿到达唇边。"
+    },
+    "2": {
+      "frames": null,
+      "overlap_frames": null,
+      "images": [
+        "TelaBridge/dama_4mp_milan_cafe.png",
+        "TelaBridge/dama_sheet_final.png"
+      ],
+      "prompt": "保持 <Picture 2> 的人物外观和 <Picture 1> 的桌面位置。<Subject 1> 右手仍举着杯子，轻抿一口，放回杯托，响起一声轻碰。"
+    }
+  }
+}

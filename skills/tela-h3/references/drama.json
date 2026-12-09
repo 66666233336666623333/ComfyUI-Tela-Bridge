@@ -1,0 +1,49 @@
+{
+  "control_mode": "references",
+  "count": 3,
+  "segment_frames": 141,
+  "overlap_frames": 39,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "audio": null,
+  "common_prompt": "A sunlit Milan café. Warm side light from screen left, natural skin texture, restrained acting. Keep the table axis and the quiet street ambience consistent.",
+  "scenes": {
+    "1": {
+      "frames": null,
+      "video": null,
+      "images": [
+        null,
+        null,
+        "TelaBridge/dama_sheet_final.png",
+        null,
+        null,
+        null,
+        "TelaBridge/dama_4mp_milan_cafe.png"
+      ],
+      "prompt": "subject_definitions:\n<Subject 1> is the woman in <Picture 3>. Use <Picture 7> for the café table, cup and seating.\nsummary:\nAn unseen visitor interrupts a sip.\nretention_analysis:\nKeep her face and dress, without the sheet layout. Preserve the table axis and side light. The visitor stays off screen.\ndetailed_description:\n[Shot 1] Static medium close-up. <Subject 1> slowly raises the cup in her right hand. At a soft double knock from screen right, her eyes shift right first. Her hand slows until the rim rests just below her lips. Her mouth stays closed.\noverall_soundscape:\nDistant café murmur. Two soft knocks from the right interrupt the room tone.\nnon_diegetic_music:\nN/A"
+    },
+    "2": {
+      "frames": 124,
+      "overlap_frames": 39,
+      "images": [
+        "TelaBridge/dama_4mp_milan_cafe.png",
+        "TelaBridge/dama_sheet_final.png"
+      ],
+      "prompt": "subject_definitions:\n<Subject 1> is the woman in <Picture 2>. Use <Picture 1> for the café table, cup and seating.\nsummary:\nShe recognizes the visitor.\nretention_analysis:\nKeep her face and dress, without the sheet layout. Preserve the table axis and side light. Keep the cup below her lips and the visitor out of frame.\ndetailed_description:\n[Shot 1] Same lens and angle. <Subject 1> is looking right, the cup steady just below her lips. A small breath softens her jaw. Looking at the unseen visitor, (S1) says quietly, <d>[Chinese] 你还是来了。</d> Her lips close. Her eyes stay on the visitor, cup still raised.\noverall_soundscape:\nLow street murmur underneath a single soft female voice. Leave a quiet beat after the line.\nnon_diegetic_music:\nN/A"
+    },
+    "3": {
+      "frames": 107,
+      "overlap_frames": 22,
+      "images": [
+        null,
+        null,
+        "TelaBridge/dama_sheet_final.png",
+        null,
+        null,
+        null,
+        "TelaBridge/dama_4mp_milan_cafe.png"
+      ],
+      "prompt": "subject_definitions:\n<Subject 1> is the woman in <Picture 3>. Use <Picture 7> for the café table, cup and seating.\nsummary:\nShe makes space for a reply.\nretention_analysis:\nKeep her face and dress, without the sheet layout. Preserve the table axis and side light. Preserve her gaze to screen right. Allow only her right hand and the cup to lower.\ndetailed_description:\n[Shot 1] Same medium close-up. <Subject 1> holds the cup just below her closed lips, eyes fixed to the right. Her wrist relaxes and the cup descends until its base touches the saucer. Her fingertips remain on the handle as she waits.\noverall_soundscape:\nA light ceramic tick at contact, then only the distant café murmur. No speech.\nnon_diegetic_music:\nN/A"
+    }
+  }
+}

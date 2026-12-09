@@ -1,0 +1,28 @@
+{
+  "control_mode": "keyframes",
+  "count": 2,
+  "segment_frames": 107,
+  "overlap_frames": 22,
+  "window_blend": "pin",
+  "window_rope": "local",
+  "audio": null,
+  "common_prompt": "A Milan café in warm side light. Keep the same woman, the white porcelain cup, the table axis and the soft background conversation.",
+  "scenes": {
+    "1": {
+      "frames": null,
+      "images": [],
+      "video": null,
+      "first_frame": "TelaBridge/dama_4mp_milan_cafe.png",
+      "last_frame": null,
+      "prompt": "integrated_multimodal_description:\n[Shot 1] Start from the framing in <Picture 1>. In a steady medium close-up, she slowly raises the white cup in her right hand. Her eyes settle on the rim as it reaches her lips.\noverall_soundscape:\nDistant conversation and a quiet street. No dialogue.\nnon_diegetic_music:\nN/A"
+    },
+    "2": {
+      "frames": null,
+      "overlap_frames": null,
+      "images": [],
+      "first_frame": null,
+      "last_frame": "TelaBridge/dama_4mp_milan_cafe.png",
+      "prompt": "integrated_multimodal_description:\n[Shot 1] The rim is at her lips, her gaze lowered. After a small sip she lowers the cup, settling into the pose and framing of the final image <Picture 1>.\noverall_soundscape:\nLow café ambience and a soft breath. No dialogue.\nnon_diegetic_music:\nN/A"
+    }
+  }
+}
