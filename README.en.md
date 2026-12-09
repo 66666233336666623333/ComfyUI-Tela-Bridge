@@ -1,38 +1,23 @@
 # ComfyUI-Tela-Bridge
 
-[中文](README.md) · [Windows setup](docs/WINDOWS.md) · [Workflow](workflows/Tela-H3.json) · [Node manual (Chinese)](web/Tela-H3.html) · [Agent guide (Chinese)](skills/tela-h3/SKILL.md) · [Experiments](docs/EXPERIMENTS.zh-CN.md) · [Research notes](docs/RESEARCH.zh-CN.md)
+**Use [Tela](https://github.com/sfumato-ai/tela) for fast, resident MiniMax H3 inference and direct a long video from one timeline node in ComfyUI.** Go from two scenes to seven without rewiring the graph. Change prompts and references per scene, then optionally upscale the video latent and run a second sampling pass.
 
-Direct MiniMax H3 shots on one ComfyUI canvas. Each scene has its own prompt, duration, overlap and media. A resident [Tela](https://github.com/sfumato-ai/tela) server samples the scenes. For a higher-resolution result, ComfyUI upscales the native video latent and sends it back for refinement. The last video latent is decoded once and paired with first-pass audio.
+[中文](README.md) · [Video comparisons](#two-long-shot-experiments) · [Windows setup](docs/WINDOWS.md) · [Workflow](workflows/Tela-H3.json) · [Node manual (Chinese)](web/Tela-H3.html) · [Agent guide (Chinese)](skills/tela-h3/SKILL.md) · [Experiments](docs/EXPERIMENTS.zh-CN.md) · [Research notes](docs/RESEARCH.zh-CN.md)
 
-**Start with the [Windows guide](docs/WINDOWS.md).** This integration requires the included patch for Tela v0.5.1. Stock Tela lacks the extended endpoints. Supply your own models and input media. No prebuilt executable is included. The test machine ran Windows x64 with an RTX 5090 D 32 GB.
+| Capability | How it works |
+|---|---|
+| **Resident Tela inference** | A background server handles generation and refinement. Compatible requests reuse the engine and DiT weights to avoid repeated loads. Tela retains its native NVFP4 quantization, attention and CUDA kernels |
+| **One timeline node for the entire sequence** | Add, duplicate, delete or reorder scenes in 03. Choose scene lengths and overlaps in frames and seconds. The node calculates the new duration of each scene and the total runtime without duplicating nodes or adding wires |
+| **Per-scene references and continuity** | In independent Ref2VA mode, select up to nine images, one video and one audio guide per scene. Write the common prompt once and direct each scene separately. Each new window inherits the previous audio and video latent tails |
+| **Latent upscale and a second pass** | Switch between 2D and 3D in 05. Set refinement steps and denoise independently in 06. Native H3 latents pass between stages without an MP4 or video VAE round trip. Decode video once at the end and keep first-pass audio |
 
-## Two long-shot experiments
+**Measured results** — One timeline node scheduled seven windows for a [76-second shot](docs/EXPERIMENTS.zh-CN.md). All six audio and video overlaps matched exactly. In a separate [eight-second two-stage test](research/control/jobs.json), two generation and two refinement requests shared one engine as the workflow went from 640×640 to 800×800. The weight-load counter stayed at one. A matched speed comparison with native ComfyUI is still open.
 
-| A · Jensen Huang · 32 s · 4 windows | B · Donald Trump · 76 s · 7 windows |
-|:---|:---|
-| [![Three views of the subject returning after the glass breaks](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![Face and subtitle comparison during the hospital close-up](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
-| [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
-| Does the requested likeness persist when the face comes back into view? | Compare the face and subtitles during the turn, then watch when the red digit appears. |
-
-### How were the three views made?
-
-**To evaluate the Bridge workflow, watch 02 at upper right.** Both edits start independently from the reference at upper left. Neither edit feeds into the other.
-
-| Position and label | How the picture was made | What to compare |
-|---|---|---|
-| **Upper left 01 · Source clip** | An excerpt from the compilation, synchronized and scaled for display, with no AI face edit | Establish the actor's pose, camera path, bystanders, subtitles and title timing |
-| **Upper right 02 · Tela H3 first pass** | ComfyUI sends each window's video, prompt and any enabled portrait to **MiniMax H3 Ref2VA**. Later windows lock the preceding audio and video latent tails. H3 redraws the entire picture in new frames. Node 04 feeds decoder 08 directly, bypassing upscale 05 and refine 06 | A face-only request can still change hair, clothing, bystanders, scenery and text. All nine latent continuity checks apply to this panel |
-| **Lower left 03 · Independent local face swap** | Separate offline scripts locate faces with **SCRFD**, extract the target portrait features with **ArcFace**, synthesize a face with **InSwapper 128** and blend it into the source frame through a mask. This path does not run Tela | The camera motion and subtitles come from the source. Pixel-exact subtitle preservation was verified only on this panel's lossless master for B. The face-swap scripts are outside the Bridge workflow |
-
-**The lower-right panel is a guide.** Its window and overlap indicators describe 02 and change when new frames begin. Each comparison starts at its own frame zero. All three views share the source audio. Panel numbers are independent of workflow node IDs.
-
-**Where to pause** — At 25 seconds in A, compare the returning face. At 31 seconds in B, look at the lower edge of each view. The line containing 5,137 is missing in 02. At 70 seconds, the red digit is already visible in 02 and has yet to appear in 01.
-
-[All files and checksums](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [Methods and measurements](docs/EXPERIMENTS.zh-CN.md) · [Implementation and limits](docs/RESEARCH.zh-CN.md)
-
-**Source compilation**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/), uploaded to Bilibili by [w空丶](https://space.bilibili.com/570144366/) on August 7, 2023. Both experiments use picture and audio from this compilation of *The Wandering Earth II*. [Media and reuse terms](THIRD_PARTY_NOTICES.md)
+**Get started** — Follow the [Windows guide](docs/WINDOWS.md) to build patched Tela v0.5.1, then import the [unified workflow](workflows/Tela-H3.json). Stock Tela lacks the extended endpoints. Supply your own weights and media. Testing used Windows x64 and an RTX 5090 D 32 GB.
 
 ## Workflow
+
+**One node handles scene planning.** Node 03 owns the scene count, timing, overlaps, prompts and media selection. The model, LoRA stack, generation, upscale, refinement and output nodes stay separate so you can tune or replace them independently.
 
 ```mermaid
 flowchart LR
@@ -100,6 +85,32 @@ python skills/tela-h3/scripts/timeline.py plan --live --patch skills/tela-h3/ref
 ```
 
 Use `files` to list media, `plan` for timing and `check` for asset validation. `apply` requires an open editor and its current revision. Read back the updated timeline. Saving the graph and queueing a render are separate operations.
+
+## Two long-shot experiments
+
+| A · Jensen Huang · 32 s · 4 windows | B · Donald Trump · 76 s · 7 windows |
+|:---|:---|
+| [![Three views of the subject returning after the glass breaks](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![Face and subtitle comparison during the hospital close-up](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
+| [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [Download MP4](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [Bilingual notes in SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
+| Does the requested likeness persist when the face comes back into view? | Compare the face and subtitles during the turn, then watch when the red digit appears. |
+
+### How were the three views made?
+
+**To evaluate the Bridge workflow, watch 02 at upper right.** Both edits start independently from the reference at upper left. Neither edit feeds into the other.
+
+| Position and label | How the picture was made | What to compare |
+|---|---|---|
+| **Upper left 01 · Source clip** | An excerpt from the compilation, synchronized and scaled for display, with no AI face edit | Establish the actor's pose, camera path, bystanders, subtitles and title timing |
+| **Upper right 02 · Tela H3 first pass** | ComfyUI sends each window's video, prompt and any enabled portrait to **MiniMax H3 Ref2VA**. Later windows lock the preceding audio and video latent tails. H3 redraws the entire picture in new frames. Node 04 feeds decoder 08 directly, bypassing upscale 05 and refine 06 | A face-only request can still change hair, clothing, bystanders, scenery and text. All nine latent continuity checks apply to this panel |
+| **Lower left 03 · Independent local face swap** | Separate offline scripts locate faces with **SCRFD**, extract the target portrait features with **ArcFace**, synthesize a face with **InSwapper 128** and blend it into the source frame through a mask. This path does not run Tela | The camera motion and subtitles come from the source. Pixel-exact subtitle preservation was verified only on this panel's lossless master for B. The face-swap scripts are outside the Bridge workflow |
+
+**The lower-right panel is a guide.** Its window and overlap indicators describe 02 and change when new frames begin. Each comparison starts at its own frame zero. All three views share the source audio. Panel numbers are independent of workflow node IDs.
+
+**Where to pause** — At 25 seconds in A, compare the returning face. At 31 seconds in B, look at the lower edge of each view. The line containing 5,137 is missing in 02. At 70 seconds, the red digit is already visible in 02 and has yet to appear in 01.
+
+[All files and checksums](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [Methods and measurements](docs/EXPERIMENTS.zh-CN.md) · [Implementation and limits](docs/RESEARCH.zh-CN.md)
+
+**Source compilation**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/), uploaded to Bilibili by [w空丶](https://space.bilibili.com/570144366/) on August 7, 2023. Both experiments use picture and audio from this compilation of *The Wandering Earth II*. [Media and reuse terms](THIRD_PARTY_NOTICES.md)
 
 ## Evidence and limits
 

@@ -1,38 +1,23 @@
 # ComfyUI-Tela-Bridge
 
-[English](README.en.md) · [Windows 安装](docs/WINDOWS.md) · [统一工作流](workflows/Tela-H3.json) · [节点手册](web/Tela-H3.html) · [Agent 使用指南](skills/tela-h3/SKILL.md) · [实验报告](docs/EXPERIMENTS.zh-CN.md) · [长篇研究记录](docs/RESEARCH.zh-CN.md)
+**用 [Tela](https://github.com/sfumato-ai/tela) 常驻推理加快 MiniMax H3 生成，在 ComfyUI 里用一个时间轴节点编排整条多参长视频。** 从两段扩展到七段，画布连线保持不变。每段可以换提示词和参考素材，整片还能在潜空间放大后二次采样。
 
-在 ComfyUI 的一张画布上编排 MiniMax H3 长镜头。每段有自己的提示词、时长、重叠和参考素材。生成由常驻的 [Tela](https://github.com/sfumato-ai/tela) 执行。需要更高分辨率时，先在 ComfyUI 放大原生视频潜变量，再交给同一服务精修，最后解码一次并配上首采音频。
+[English](README.en.md) · [长视频演示](#两次长镜头实验) · [Windows 安装](docs/WINDOWS.md) · [统一工作流](workflows/Tela-H3.json) · [节点手册](web/Tela-H3.html) · [Agent 使用指南](skills/tela-h3/SKILL.md) · [实验报告](docs/EXPERIMENTS.zh-CN.md) · [长篇研究记录](docs/RESEARCH.zh-CN.md)
 
-**首次安装请先看 [Windows 指南](docs/WINDOWS.md)。** 本项目包含针对 Tela v0.5.1 的源码补丁。原版服务缺少下面用到的接口。运行时请自行准备模型和输入素材。实测环境为 Windows x64 和 RTX 5090 D 32 GB。
+| 核心能力 | 在工作流里怎么用 |
+|---|---|
+| **Tela 常驻推理** | 让后台服务连续处理首采与精修。兼容请求复用引擎和 DiT 权重，省去重复加载的开销。Tela 保留原生 NVFP4 量化、注意力和 CUDA 内核 |
+| **一个节点管理整条时间轴** | 在 03 里增删、复制或调整段落顺序，按帧数和秒数选段长与重叠。节点自动算出每段新增时长和成片总长，无需为每段复制节点或重新接线 |
+| **逐段多参，连续生成** | 在 Ref2VA 独立接续模式下，每段可直接勾选最多 9 张图、1 路视频和 1 路音频。公共词只写一次，各段另写动作与声音。后段承接前段末尾的音视频潜变量 |
+| **潜空间放大与二采** | 05 一键切换 2D / 3D 放大器，06 单独设步数和去噪强度。两阶段直传 H3 原生 LATENT，保留首采音频，中间不经过 MP4 或视频 VAE 编解码，最终只解码一次 |
 
-## 两次长镜头实验
+**实测**　[76 秒长镜头](docs/EXPERIMENTS.zh-CN.md)用同一个时间轴节点编排 7 窗，6 处音视频重叠区均通过精确校验。另一次 [8 秒两阶段测试](research/control/jobs.json)从 640×640 放大到 800×800，2 次首采和 2 次精修共用 1 个引擎，权重加载计数始终为 1。尚无同条件的原生 ComfyUI 耗时对照。
 
-| A · 黄仁勋 · 32 秒 · 4 窗 | B · 唐纳德·特朗普 · 76 秒 · 7 窗 |
-|:---|:---|
-| [![玻璃碎裂后人物重新入镜，三路画面对照](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![医院近景中的面孔与双语字幕对照](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
-| [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
-| 人物被玻璃碎片遮挡后，目标面孔能否延续？ | 人物转身时看脸与字幕，结尾看红色数字出现的先后。 |
-
-### 三个画面分别是怎么做的？
-
-**看 Bridge 的生成效果，请看右上 02。** 左上 01 是两种方法共同的参考。右上 02 和左下 03 分别从这段素材出发，互不串联。
-
-| 视频位置与标号 | 画面如何产生 | 对照时看什么 |
-|---|---|---|
-| **左上 01 · 参考片段** | 从剪辑中取出这一镜，按时间对齐并缩放展示，未做 AI 人脸编辑 | 先确认原演员的姿态、镜头运动、配角位置、字幕和数字的出现时机 |
-| **右上 02 · Tela H3 首采** | ComfyUI 把每窗视频、提示词和该窗启用的肖像图交给 **MiniMax H3 Ref2VA**。后窗锁定前窗尾部的音视频潜变量，其余区域由模型整幅重绘。04 生成直接接 08 解码，跳过 05 放大和 06 精修 | 即使要求只换脸，头发、衣服、路人、背景与文字也可能一起改变。两次实验的 9 处接续检查都针对这一路 |
-| **左下 03 · 独立局部换脸** | 在参考帧上用 **SCRFD** 定位人脸，**ArcFace** 提取目标肖像特征，**InSwapper 128** 生成人脸，再用蒙版贴回原镜头。由独立的离线脚本完成，未调用 Tela | 镜头和字幕来自参考画面。实验 B 的字幕区域逐像素一致只在这一路的无损母版上验证。Bridge 工作流不包含这套换脸脚本 |
-
-**右下是读数和解说。** 分窗条和重叠帧数属于右上 02，进入各窗新增画面时切换。两条对照视频各自从第 0 帧计时，整屏共用参考片段的声音。画面编号与工作流节点编号彼此独立。
-
-**建议暂停对照**　实验 A 片内第 25 秒看人物重新入镜后的面部轮廓。实验 B 第 31 秒比较三处画面下缘，右上漏掉了含 5,137 的一行字幕。第 70 秒再看红色数字，右上已经出现，左上尚未出现。
-
-[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [逐路方法与测量结果](docs/EXPERIMENTS.zh-CN.md) · [实现与局限](docs/RESEARCH.zh-CN.md)
-
-**参考剪辑**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/)，由 [w空丶](https://space.bilibili.com/570144366/) 于 2023 年 8 月 7 日发布在哔哩哔哩。两条实验的参考画面与音轨均取自该合集。 [素材与转载说明](THIRD_PARTY_NOTICES.md)
+**开始使用**　先按 [Windows 指南](docs/WINDOWS.md)编译带补丁的 Tela v0.5.1，再导入[统一工作流](workflows/Tela-H3.json)。原版服务缺少扩展接口。请自备模型和素材。实测环境为 Windows x64 和 RTX 5090 D 32 GB。
 
 ## 工作流
+
+**单节点指分段编排。** 03 集中了段数、时长、重叠、提示词和素材选择。模型、LoRA、生成、放大、精修及输出仍各自独立，方便单独调参或更换。
 
 ```mermaid
 flowchart LR
@@ -100,6 +85,32 @@ python skills/tela-h3/scripts/timeline.py plan --live --patch skills/tela-h3/ref
 ```
 
 用 `files` 查素材，`plan` 看时间，`check` 校验实际文件。`apply` 需要当前版本号及在线编辑器，写回后重读。它只编辑时间轴，保存画布和提交推理是独立操作。
+
+## 两次长镜头实验
+
+| A · 黄仁勋 · 32 秒 · 4 窗 | B · 唐纳德·特朗普 · 76 秒 · 7 窗 |
+|:---|:---|
+| [![玻璃碎裂后人物重新入镜，三路画面对照](research/glass32/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) | [![医院近景中的面孔与双语字幕对照](research/hospital76/preview.jpg)](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) |
+| [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-glass32-zh-en.srt) | [下载视频](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.mp4) · [双语解说 SRT](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/download/experiments-2026-12-09/Tela-H3-hospital76-zh-en.srt) |
+| 人物被玻璃碎片遮挡后，目标面孔能否延续？ | 人物转身时看脸与字幕，结尾看红色数字出现的先后。 |
+
+### 三个画面分别是怎么做的？
+
+**看 Bridge 的生成效果，请看右上 02。** 左上 01 是两种方法共同的参考。右上 02 和左下 03 分别从这段素材出发，互不串联。
+
+| 视频位置与标号 | 画面如何产生 | 对照时看什么 |
+|---|---|---|
+| **左上 01 · 参考片段** | 从剪辑中取出这一镜，按时间对齐并缩放展示，未做 AI 人脸编辑 | 先确认原演员的姿态、镜头运动、配角位置、字幕和数字的出现时机 |
+| **右上 02 · Tela H3 首采** | ComfyUI 把每窗视频、提示词和该窗启用的肖像图交给 **MiniMax H3 Ref2VA**。后窗锁定前窗尾部的音视频潜变量，其余区域由模型整幅重绘。04 生成直接接 08 解码，跳过 05 放大和 06 精修 | 即使要求只换脸，头发、衣服、路人、背景与文字也可能一起改变。两次实验的 9 处接续检查都针对这一路 |
+| **左下 03 · 独立局部换脸** | 在参考帧上用 **SCRFD** 定位人脸，**ArcFace** 提取目标肖像特征，**InSwapper 128** 生成人脸，再用蒙版贴回原镜头。由独立的离线脚本完成，未调用 Tela | 镜头和字幕来自参考画面。实验 B 的字幕区域逐像素一致只在这一路的无损母版上验证。Bridge 工作流不包含这套换脸脚本 |
+
+**右下是读数和解说。** 分窗条和重叠帧数属于右上 02，进入各窗新增画面时切换。两条对照视频各自从第 0 帧计时，整屏共用参考片段的声音。画面编号与工作流节点编号彼此独立。
+
+**建议暂停对照**　实验 A 片内第 25 秒看人物重新入镜后的面部轮廓。实验 B 第 31 秒比较三处画面下缘，右上漏掉了含 5,137 的一行字幕。第 70 秒再看红色数字，右上已经出现，左上尚未出现。
+
+[全部附件和校验值](https://github.com/66666233336666623333/ComfyUI-Tela-Bridge/releases/tag/experiments-2026-12-09) · [逐路方法与测量结果](docs/EXPERIMENTS.zh-CN.md) · [实现与局限](docs/RESEARCH.zh-CN.md)
+
+**参考剪辑**　[《流浪地球2》经典长镜头，全程高能合集！](https://www.bilibili.com/video/BV1FV411V7Tt/)，由 [w空丶](https://space.bilibili.com/570144366/) 于 2023 年 8 月 7 日发布在哔哩哔哩。两条实验的参考画面与音轨均取自该合集。 [素材与转载说明](THIRD_PARTY_NOTICES.md)
 
 ## 实验与验证
 
